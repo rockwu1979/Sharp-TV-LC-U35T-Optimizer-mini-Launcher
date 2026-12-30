@@ -1,0 +1,27 @@
+# Local build tools & outputs
+_tools/
+launcher/_tools/
+launcher/build/
+launcher/res/drawable/
+launcher/*.apk
+launcher/*.apk.idsig
+
+# Signing keystores (NEVER commit private keys)
+*.jks
+*.keystore
+*.p12
+
+# Local ADB / diagnostic logs / APK backups
+platform-tools/
+health_check_out/
+apk_backup/
+*.log
+*.xml.tmp
+sharp_home_preview*.png
+sharp_home_v*.png
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

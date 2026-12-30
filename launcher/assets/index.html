@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Sharp 精簡首頁</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100vw; height: 100vh; overflow: hidden;
+    background: #080d18;
+    color: #f8fafc;
+    font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  }
+
+  /* Full-screen dynamic wallpaper (no blur filters, no continuous animation -> zero ghosting on Mali GPU) */
+  .bg-layer {
+    position: fixed; inset: 0; z-index: 0;
+    background: linear-gradient(160deg, #13223d 0%, #0b1324 55%, #060911 100%);
+    overflow: hidden;
+  }
+  .bg-img {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+  .bg-img.visible { display: block; }
+  /* Soft top/bottom vignette leaving the center wide open & vivid */
+  .bg-scrim {
+    position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      rgba(5, 9, 18, 0.72) 0%,
+      rgba(5, 9, 18, 0.22) 24%,
+      rgba(5, 9, 18, 0.04) 48%,
+      rgba(5, 9, 18, 0.16) 66%,
+      rgba(5, 9, 18, 0.78) 84%,
+      rgba(5, 9, 18, 0.92) 100%
+    );
+  }
+
+  .container {
+    position: relative; z-index: 2;
+    width: 100vw; height: 100vh;
+    padding: 20px 34px 12px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+
+  /* TOP BAR: Compact Clock + Compact Kaohsiung Current Weather */
+  .top-row {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+  }
+  .clock-block { display: flex; flex-direction: column; }
+  .clock-main { display: flex; align-items: baseline; gap: 7px; }
+  .time-hm {
+    font-size: 58px; font-weight: 700; letter-spacing: 1px; line-height: 0.98;
+    color: #ffffff; text-shadow: 0 2px 10px rgba(0,0,0,0.75);
+  }
+  .time-sec {
+    font-size: 19px; font-weight: 500; color: #bae6fd;
+    text-shadow: 0 1px 6px rgba(0,0,0,0.7);
+  }
+  .date-line {
+    margin-top: 5px; font-size: 14px; font-weight: 500; color: #e2e8f0;
+    letter-spacing: 0.5px; text-shadow: 0 1px 6px rgba(0,0,0,0.8);
+  }
+  .status-line {
+    margin-top: 4px; display: flex; align-items: center; gap: 6px;
+    font-size: 10.5px; color: #cbd5e1; text-shadow: 0 1px 5px rgba(0,0,0,0.85);
+  }
+  .dot-online { width: 6px; height: 6px; border-radius: 50%; background: #34d399; }
+
+  /* Compact Current Weather Pill */
+  .current-weather {
+    background: rgba(8, 14, 26, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 14px;
+    padding: 9px 15px;
+    display: flex; align-items: center; gap: 11px;
+  }
+  .cw-icon { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .cw-info { display: flex; flex-direction: column; gap: 2px; }
+  .cw-top { display: flex; align-items: baseline; gap: 8px; }
+  .cw-temp { font-size: 30px; font-weight: 700; line-height: 1; color: #ffffff; }
+  .cw-city-desc { font-size: 12.5px; font-weight: 600; color: #e0f2fe; }
+  .cw-meta { font-size: 10.5px; color: #cbd5e1; letter-spacing: 0.2px; }
+
+  /* MIDDLE: 100% Wide Open Whitespace to Enjoy Dynamic Wallpaper */
+  .middle-spacer { flex: 1; }
+
+  /* BOTTOM STACK: Compact 7-Day Forecast Strip + Minimalist Dock */
+  .bottom-stack {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+
+  .forecast-strip {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px;
+  }
+  .day-card {
+    background: rgba(8, 14, 26, 0.56);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 6px 7px;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+  }
+  .day-card.today {
+    background: rgba(29, 78, 216, 0.42);
+    border-color: rgba(147, 197, 253, 0.55);
+  }
+  .day-head {
+    width: 100%; display: flex; justify-content: space-between; align-items: baseline;
+    font-size: 10.5px; padding: 0 2px;
+  }
+  .day-name { font-weight: 700; color: #ffffff; }
+  .day-date { color: #94a3b8; font-size: 9.5px; }
+  .day-mid {
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    margin: 1px 0;
+  }
+  .day-icon { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; }
+  .day-temps { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
+  .t-max { color: #ffffff; }
+  .t-sep { color: #64748b; margin: 0 1px; font-weight: 400; }
+  .t-min { color: #93c5fd; font-weight: 500; }
+  .day-foot {
+    display: flex; align-items: center; justify-content: center; gap: 5px;
+    font-size: 9.5px; color: #cbd5e1; white-space: nowrap;
+  }
+  .day-rain { color: #7dd3fc; }
+
+  /* Minimalist App Dock - ZERO transform/transition to eliminate Mali GPU ghosting */
+  .dock-wrap { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  .dock {
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    background: rgba(8, 14, 26, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 15px;
+    padding: 7px 12px;
+  }
+  .app-btn {
+    width: 108px; height: 56px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 2.5px solid transparent;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 4px;
+  }
+  .app-btn.focused {
+    border-color: #ffffff;
+    background: rgba(255, 255, 255, 0.28);
+  }
+  .app-icon-box {
+    width: 28px; height: 28px; border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .app-label { font-size: 11px; font-weight: 600; color: #f8fafc; letter-spacing: 0.2px; }
+  .footer-bar {
+    width: 100%;
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
+    padding: 0 4px;
+    font-size: 10px; color: #cbd5e1; letter-spacing: 0.3px;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.92);
+    white-space: nowrap;
+  }
+  .footer-left { text-align: left; }
+  .footer-center { text-align: center; color: #f1f5f9; font-weight: 500; }
+  .ver-text { text-align: right; color: rgba(203, 213, 225, 0.78); }
+
+  /* All Apps Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 20;
+    background: rgba(4, 8, 16, 0.88);
+    display: none; align-items: center; justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-box {
+    width: 780px; max-height: 430px;
+    background: #0f1b33; border: 1px solid rgba(255,255,255,0.24);
+    border-radius: 16px; padding: 18px 22px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .modal-title {
+    font-size: 16px; font-weight: 700; color: #fff;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-title span { font-size: 11px; font-weight: 400; color: #94a3b8; }
+  .apps-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; overflow: hidden; }
+  .modal-app {
+    background: rgba(255,255,255,0.08); border: 2.5px solid transparent;
+    border-radius: 9px; padding: 11px 12px;
+    font-size: 12.5px; font-weight: 600; color: #f1f5f9;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .modal-app.focused {
+    border-color: #ffffff; background: rgba(59,130,246,0.52);
+  }
+
+  .toast {
+    position: fixed; top: 14px; left: 50%; margin-left: -175px; width: 350px; text-align: center;
+    background: rgba(8, 14, 26, 0.94); border: 1px solid rgba(147, 197, 253, 0.6);
+    color: #fff; padding: 7px 14px; border-radius: 999px; font-size: 12px;
+    z-index: 50; display: none;
+  }
+</style>
+</head>
+<body>
+<div class="bg-layer">
+  <img id="bgImg" class="bg-img" alt="" />
+</div>
+<div class="bg-scrim"></div>
+
+<div class="container">
+  <!-- TOP: Clock + Compact Kaohsiung Current Weather -->
+  <div class="top-row">
+    <div class="clock-block">
+      <div class="clock-main">
+        <div class="time-hm" id="clockHm">--:--</div>
+        <div class="time-sec" id="clockSec">00</div>
+      </div>
+      <div class="date-line" id="dateText">載入時間中…</div>
+      <div class="status-line">
+        <span class="dot-online"></span>
+        <span>Sharp LC-U35T</span>
+        <span id="memText"></span>
+      </div>
+    </div>
+
+    <div class="current-weather">
+      <div class="cw-icon" id="cwIcon"></div>
+      <div class="cw-info">
+        <div class="cw-top">
+          <div class="cw-temp" id="cwTemp">--°</div>
+          <div class="cw-city-desc">高雄市・<span id="cwDesc">更新中</span></div>
+        </div>
+        <div class="cw-meta" id="cwMeta">體感 --° · 濕度 --% · 今日 --°/--°</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MIDDLE: 100% Wide Open Whitespace for Random Dynamic Background -->
+  <div class="middle-spacer"></div>
+
+  <!-- BOTTOM: Compact 7-Day Forecast + Minimalist Dock -->
+  <div class="bottom-stack">
+    <div class="forecast-strip" id="forecastGrid"></div>
+
+    <div class="dock-wrap">
+      <div class="dock" id="dock"></div>
+      <div class="footer-bar">
+        <span class="footer-left">◀ ▶ 選擇　● 開啟　▲ 更新天氣　▼ 隨機換背景</span>
+        <span class="footer-center" id="sceneTag">🌏 正在從免費圖庫隨機載入背景…</span>
+        <span class="ver-text" id="verBar">Sharp 精簡首頁 v1.2.4（2026-12-30）</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- All Apps Modal -->
+<div class="modal-backdrop" id="appsModal">
+  <div class="modal-box">
+    <div class="modal-title">所有應用程式 <span>◀ ▶ ▲ ▼ 選擇・確定開啟・返回關閉</span></div>
+    <div class="apps-grid" id="appsGrid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  var CACHE_KEY = 'kaohsiung_weather_v2';
+  var WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  var SHORT_DAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+
+  // Random live-query pools on Wallhaven public 16:9 SFW general photo API
+  var RANDOM_SCENES = {
+    night: {
+      name: '世界夜景', icon: '🌃',
+      queries: [
+        { q: 'tokyo night skyline',    label: '日本・東京夜景' },
+        { q: 'hong kong night skyline',label: '香港・維港夜景' },
+        { q: 'new york night skyline', label: '美國・紐約夜景' },
+        { q: 'paris night skyline',    label: '法國・巴黎夜景' },
+        { q: 'london night skyline',   label: '英國・倫敦夜景' },
+        { q: 'seoul night city',       label: '韓國・首爾夜景' },
+        { q: 'singapore night skyline',label: '新加坡・濱海夜景' },
+        { q: 'cityscape night lights', label: '世界都會夜景' }
+      ],
+      fallback: [
+        { id: 'fb_night_1', label: '日本・東京夜景', url: 'https://images.pexels.com/photos/31223311/pexels-photo-31223311.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_night_2', label: '香港・維多利亞港夜景', url: 'https://images.pexels.com/photos/35037182/pexels-photo-35037182.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_night_3', label: '台灣・台北 101 夜景', url: 'https://images.pexels.com/photos/5149096/pexels-photo-5149096.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_night_4', label: '美國・紐約曼哈頓夜景', url: 'https://images.pexels.com/photos/3075993/pexels-photo-3075993.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
+      ]
+    },
+    rain: {
+      name: '雨天風景', icon: '🌧️',
+      queries: [
+        { q: 'rainy night street',    label: '雨夜城市街景' },
+        { q: 'rain window drops',     label: '細雨窗景' },
+        { q: 'rain landscape nature', label: '雨中自然風景' },
+        { q: 'rain puddles city',     label: '雨滴倒影街景' }
+      ],
+      fallback: [
+        { id: 'fb_rain_1', label: '雨滴漣漪街景', url: 'https://images.pexels.com/photos/1529360/pexels-photo-1529360.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_rain_2', label: '深綠雨林驟雨', url: 'https://images.pexels.com/photos/13203900/pexels-photo-13203900.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
+      ]
+    },
+    sunrise: {
+      name: '凌晨日出', icon: '🌅',
+      queries: [
+        { q: 'sunrise ocean landscape',     label: '海岸日出晨曦' },
+        { q: 'sunrise mountains landscape', label: '群山日出曙光' },
+        { q: 'sunrise clouds sky',          label: '晨曦雲海日出' }
+      ],
+      fallback: [
+        { id: 'fb_sr_1', label: '海岸金色日出', url: 'https://images.pexels.com/photos/3845506/pexels-photo-3845506.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_sr_2', label: '雪山日照金山', url: 'https://images.pexels.com/photos/11273144/pexels-photo-11273144.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
+      ]
+    },
+    sunset: {
+      name: '黃昏夕陽', icon: '🌇',
+      queries: [
+        { q: 'sunset landscape sky',    label: '夕陽晚霞風景' },
+        { q: 'sunset ocean golden',     label: '海面金色落日' },
+        { q: 'sunset city skyline',     label: '都會黃昏暮色' },
+        { q: 'sunset mountains clouds', label: '群山橘紅落日' }
+      ],
+      fallback: [
+        { id: 'fb_ss_1', label: '英國・倫敦黃金黃昏', url: 'https://images.pexels.com/photos/460672/pexels-photo-460672.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_ss_2', label: '金色海面落日餘暉', url: 'https://images.pexels.com/photos/189349/pexels-photo-189349.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
+      ]
+    },
+    day: {
+      name: '白天風景', icon: '🏞️',
+      queries: [
+        { q: 'mountains lake landscape',  label: '高山湖泊風景' },
+        { q: 'nature landscape scenic',   label: '壯闊自然風光' },
+        { q: 'coastline ocean landscape', label: '碧海藍天海岸' },
+        { q: 'forest valley landscape',   label: '晴朗森林山谷' }
+      ],
+      fallback: [
+        { id: 'fb_day_1', label: '晴朗壯闊高山湖泊', url: 'https://images.pexels.com/photos/417074/pexels-photo-417074.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_day_2', label: '碧海藍天木棧道', url: 'https://images.pexels.com/photos/462024/pexels-photo-462024.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
+      ]
+    }
+  };
+
+  var DOCK_ITEMS = [
+    {
+      id: 'smarttube', label: 'SmartTube', bg: 'linear-gradient(135deg,#ef4444,#b91c1c)',
+      svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>',
+      action: function() { launch('org.smarttube.stable'); }
+    },
+    {
+      id: 'netflix', label: 'Netflix', bg: 'linear-gradient(135deg,#dc2626,#7f1d1d)',
+      svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M6 3h3.2l5.6 13.5V3H18v18h-3.1L9.2 7.4V21H6V3z"/></svg>',
+      action: function() { launch('com.netflix.ninja'); }
+    },
+    {
+      id: 'spotify', label: 'Spotify', bg: 'linear-gradient(135deg,#22c55e,#15803d)',
+      svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 9.5c4.5-1.5 9.5-1.2 14 .8"/><path d="M6.5 13.5c3.8-1.1 7.8-.9 11.2.7"/><path d="M8 17.2c3-.8 6-.6 8.5.6"/></svg>',
+      action: function() { launch('com.spotify.tv.android'); }
+    },
+    {
+      id: 'tv', label: '電視 / 訊號源', bg: 'linear-gradient(135deg,#0284c7,#1d4ed8)',
+      svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>',
+      action: function() { launch('jp.co.sharp.av.android.smartcentral'); }
+    },
+    {
+      id: 'allapps', label: '所有應用程式', bg: 'linear-gradient(135deg,#6366f1,#4338ca)',
+      svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+      action: function() { openAllApps(); }
+    },
+    {
+      id: 'settings', label: '系統設定', bg: 'linear-gradient(135deg,#475569,#1e293b)',
+      svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+      action: function() { if (window.TvBridge) TvBridge.openSettings(); }
+    },
+    {
+      id: 'cleanbg', label: '清理背景程式', bg: 'linear-gradient(135deg,#10b981,#0f766e)',
+      svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
+      action: function() { cleanBackgroundApps(); }
+    }
+  ];
+
+  var focusIdx = 0;
+  var modalOpen = false;
+  var modalApps = [];
+  var modalIdx = 0;
+  var clockTimer = null;
+  var bgTimer = null;
+  var lastWeatherFetch = 0;
+  var currentWeatherCode = 0;
+  var retryCount = 0;
+
+  var activeSceneKey = '';
+  var lastQueryIdx = -1;
+  var bgReqToken = 0;
+  var isFallbackTry = false;
+  var manualSceneOverride = null;
+  var SCENE_ORDER = [null, 'night', 'rain', 'sunrise', 'sunset', 'day'];
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function showToast(msg, durationMs) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.display = 'block';
+    clearTimeout(t._tid);
+    t._tid = setTimeout(function() { t.style.display = 'none'; }, durationMs || 2400);
+  }
+
+  function launch(pkg) {
+    if (window.TvBridge) TvBridge.launchApp(pkg);
+  }
+
+  function cleanBackgroundApps() {
+    showToast('⚡ 正在一鍵關閉背景程式並釋放記憶體…', 4000);
+    if (window.TvBridge && TvBridge.killBackgroundApps) {
+      TvBridge.killBackgroundApps();
+    }
+  }
+
+  window.onCleanupDone = function(killedCount, beforeMb, afterMb, totalMb) {
+    if (totalMb > 0) {
+      document.getElementById('memText').textContent = '・可用 RAM ' + afterMb + '/' + totalMb + ' MB';
+    }
+    var diff = afterMb - beforeMb;
+    var diffText = diff > 0 ? ('（釋放 +' + diff + ' MB）') : '（已達最佳狀態）';
+    showToast('✅ 已清理 ' + killedCount + ' 個背景程式・可用 ' + afterMb + ' MB ' + diffText, 3200);
+  };
+
+  function detectSceneKey() {
+    if (manualSceneOverride) return manualSceneOverride;
+    if (currentWeatherCode >= 51) return 'rain';
+    var now = new Date();
+    var mins = now.getHours() * 60 + now.getMinutes();
+    if (mins >= 300 && mins < 480) return 'sunrise';   // 05:00 - 07:59 凌晨日出
+    if (mins >= 990 && mins < 1140) return 'sunset';   // 16:30 - 18:59 下午接近晚上黃昏
+    if (mins >= 1140 || mins < 300) return 'night';    // 19:00 - 04:59 晚上世界各國夜景
+    return 'day';                                      // 08:00 - 16:29 白天風景
+  }
+
+  function loadRandomBackground(sceneKey, manualToast) {
+    var sc = RANDOM_SCENES[sceneKey] || RANDOM_SCENES.night;
+    activeSceneKey = sceneKey;
+    var qIdx = Math.floor(Math.random() * sc.queries.length);
+    if (sc.queries.length > 1 && qIdx === lastQueryIdx) {
+      qIdx = (qIdx + 1) % sc.queries.length;
+    }
+    lastQueryIdx = qIdx;
+    var picked = sc.queries[qIdx];
+
+    bgReqToken++;
+    var token = bgReqToken;
+    isFallbackTry = false;
+
+    if (manualToast) {
+      showToast(sc.icon + ' 隨機抓取「' + picked.label + '」中…', 2500);
+    }
+
+    if (window.TvBridge && TvBridge.fetchRandomWallpaper) {
+      var fullLabel = sc.icon + ' ' + picked.label + '（隨機免費圖庫）';
+      TvBridge.fetchRandomWallpaper(picked.q, fullLabel, token);
+    }
+  }
+
+  function ensureSceneBackground(forceReload) {
+    var targetScene = detectSceneKey();
+    if (forceReload || targetScene !== activeSceneKey) {
+      loadRandomBackground(targetScene, false);
+    }
+  }
+
+  window.onBgLoaded = function(localUrl, label, token) {
+    if (token !== bgReqToken) return;
+    var pre = new Image();
+    pre.onload = function() {
+      if (token !== bgReqToken) return;
+      var img = document.getElementById('bgImg');
+      img.src = localUrl;
+      img.classList.add('visible');
+      var tag = document.getElementById('sceneTag');
+      tag.textContent = label + (manualSceneOverride ? '・預覽' : '');
+    };
+    pre.src = localUrl;
+  };
+
+  window.onBgError = function(token) {
+    if (token !== bgReqToken) return;
+    // Seamless fallback to curated Pexels backups if Wallhaven is momentarily busy/offline
+    if (!isFallbackTry) {
+      isFallbackTry = true;
+      var sc = RANDOM_SCENES[activeSceneKey] || RANDOM_SCENES.night;
+      if (sc.fallback && sc.fallback.length > 0 && window.TvBridge && TvBridge.loadBackgroundImage) {
+        var fb = sc.fallback[Math.floor(Math.random() * sc.fallback.length)];
+        TvBridge.loadBackgroundImage(fb.id, fb.url, sc.icon + ' ' + fb.label + '（備援圖庫）', token);
+        return;
+      }
+    }
+    var tag = document.getElementById('sceneTag');
+    if (tag.textContent.indexOf('載入') !== -1) {
+      tag.textContent = '🌙 離線靜態背景';
+    }
+  };
+
+  function wmoInfo(code, isDay) {
+    var day = (isDay === undefined || isDay === 1);
+    if (code === 0) return { desc: day ? '晴朗' : '晴朗微涼', type: day ? 'sun' : 'moon' };
+    if (code === 1) return { desc: '大致晴朗', type: day ? 'sun' : 'moon' };
+    if (code === 2) return { desc: '多雲時晴', type: 'partly' };
+    if (code === 3) return { desc: '陰天多雲', type: 'cloud' };
+    if (code === 45 || code === 48) return { desc: '起霧薄霧', type: 'fog' };
+    if (code >= 51 && code <= 57) return { desc: '毛毛細雨', type: 'drizzle' };
+    if (code === 61 || code === 80) return { desc: '短暫小雨', type: 'rain' };
+    if (code === 63 || code === 81) return { desc: '陣雨', type: 'rain' };
+    if (code === 65 || code === 82) return { desc: '大雨', type: 'heavyrain' };
+    if (code >= 95) return { desc: '雷陣雨', type: 'storm' };
+    return { desc: '多雲', type: 'cloud' };
+  }
+
+  function weatherSvg(type, size) {
+    var s = size || 24;
+    if (type === 'sun') {
+      return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 64 64"><circle cx="32" cy="32" r="14" fill="#fbbf24"/><g stroke="#fbbf24" stroke-width="4" stroke-linecap="round"><line x1="32" y1="6" x2="32" y2="13"/><line x1="32" y1="51" x2="32" y2="58"/><line x1="6" y1="32" x2="13" y2="32"/><line x1="51" y1="32" x2="58" y2="32"/><line x1="13.6" y1="13.6" x2="18.6" y2="18.6"/><line x1="45.4" y1="45.4" x2="50.4" y2="50.4"/><line x1="50.4" y1="13.6" x2="45.4" y2="18.6"/><line x1="18.6" y1="45.4" x2="13.6" y2="50.4"/></g></svg>';
+    }
+    if (type === 'moon') {
+      return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 64 64"><path d="M40 12a20 20 0 1 0 12 36 16 16 0 1 1-12-36z" fill="#fde68a"/></svg>';
+    }
+    if (type === 'partly') {
+      return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 64 64"><circle cx="24" cy="24" r="11" fill="#fbbf24"/><path d="M22 48h26a10 10 0 0 0 1-20 14 14 0 0 0-27-3 11 11 0 0 0 0 23z" fill="#e2e8f0"/></svg>';
+    }
+    if (type === 'cloud' || type === 'fog') {
+      return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 64 64"><path d="M18 46h30a11 11 0 0 0 1-22 15 15 0 0 0-29-3 12 12 0 0 0-2 25z" fill="#cbd5e1"/></svg>';
+    }
+    if (type === 'drizzle' || type === 'rain' || type === 'heavyrain') {
+      return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 64 64"><path d="M18 39h30a10 10 0 0 0 1-20 14 14 0 0 0-28-3 11 11 0 0 0-3 23z" fill="#94a3b8"/><g stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"><line x1="22" y1="45" x2="18" y2="55"/><line x1="33" y1="45" x2="29" y2="56"/><line x1="44" y1="45" x2="40" y2="55"/></g></svg>';
+    }
+    return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 64 64"><path d="M18 38h30a10 10 0 0 0 1-20 14 14 0 0 0-28-3 11 11 0 0 0-3 23z" fill="#94a3b8"/><polygon points="34,38 25,51 32,51 29,60 41,46 34,46" fill="#fbbf24"/></svg>';
+  }
+
+  function updateClock() {
+    var now = new Date();
+    document.getElementById('clockHm').textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
+    document.getElementById('clockSec').textContent = pad(now.getSeconds());
+    document.getElementById('dateText').textContent =
+      now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日　' + WEEKDAYS[now.getDay()];
+  }
+
+  function updateMem() {
+    if (window.TvBridge && TvBridge.getMemSummary) {
+      var m = TvBridge.getMemSummary();
+      document.getElementById('memText').textContent = m ? '・' + m : '';
+    }
+  }
+
+  function renderWeather(data) {
+    if (!data || !data.current || !data.daily) return;
+    var cur = data.current;
+    currentWeatherCode = cur.weather_code || 0;
+    var info = wmoInfo(cur.weather_code, cur.is_day);
+    document.getElementById('cwIcon').innerHTML = weatherSvg(info.type, 38);
+    document.getElementById('cwTemp').textContent = Math.round(cur.temperature_2m) + '°';
+    document.getElementById('cwDesc').textContent = info.desc;
+
+    var d = data.daily;
+    var rangeStr = (d.temperature_2m_max && d.temperature_2m_max.length > 0)
+      ? (Math.round(d.temperature_2m_max[0]) + '°/' + Math.round(d.temperature_2m_min[0]) + '°')
+      : '--°/--°';
+    document.getElementById('cwMeta').textContent =
+      '體感 ' + Math.round(cur.apparent_temperature) + '° · 濕度 ' + Math.round(cur.relative_humidity_2m) + '% · 今日 ' + rangeStr;
+
+    var grid = document.getElementById('forecastGrid');
+    var html = '';
+    var len = Math.min(7, d.time.length);
+    for (var i = 0; i < len; i++) {
+      var parts = d.time[i].split('-');
+      var dt = new Date(parseInt(parts[0],10), parseInt(parts[1],10) - 1, parseInt(parts[2],10));
+      var name = i === 0 ? '今天' : (i === 1 ? '明天' : SHORT_DAYS[dt.getDay()]);
+      var dateStr = (dt.getMonth() + 1) + '/' + dt.getDate();
+      var di = wmoInfo(d.weather_code[i], 1);
+      var tmax = Math.round(d.temperature_2m_max[i]);
+      var tmin = Math.round(d.temperature_2m_min[i]);
+      var rain = (d.precipitation_probability_max && d.precipitation_probability_max[i] != null)
+        ? Math.round(d.precipitation_probability_max[i]) : 0;
+
+      html += '<div class="day-card' + (i === 0 ? ' today' : '') + '">'
+        + '<div class="day-head"><span class="day-name">' + name + '</span><span class="day-date">' + dateStr + '</span></div>'
+        + '<div class="day-mid"><div class="day-icon">' + weatherSvg(di.type, 21) + '</div>'
+        + '<div class="day-temps"><span class="t-max">' + tmax + '°</span><span class="t-sep">/</span><span class="t-min">' + tmin + '°</span></div></div>'
+        + '<div class="day-foot"><span>' + di.desc + '</span><span class="day-rain">💧' + rain + '%</span></div>'
+        + '</div>';
+    }
+    grid.innerHTML = html;
+    ensureSceneBackground(false);
+  }
+
+  window.onWeatherData = function(jsonStr, manual) {
+    try {
+      var data = JSON.parse(jsonStr);
+      data._savedAt = Date.now();
+      lastWeatherFetch = Date.now();
+      retryCount = 0;
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) {}
+      renderWeather(data);
+      if (manual) showToast('高雄一週天氣已更新！');
+    } catch (e) {}
+  };
+
+  window.onWeatherError = function() {
+    if (retryCount < 5) {
+      retryCount++;
+      setTimeout(function() { fetchWeather(false); }, 5000);
+    }
+  };
+
+  function fetchWeather(manual) {
+    if (window.TvBridge && TvBridge.fetchKaohsiungWeather) {
+      TvBridge.fetchKaohsiungWeather(!!manual);
+    }
+  }
+
+  function renderDock() {
+    var dock = document.getElementById('dock');
+    var html = '';
+    for (var i = 0; i < DOCK_ITEMS.length; i++) {
+      var it = DOCK_ITEMS[i];
+      html += '<div class="app-btn' + (i === focusIdx ? ' focused' : '') + '" data-i="' + i + '">'
+        + '<div class="app-icon-box" style="background:' + it.bg + '">' + it.svg + '</div>'
+        + '<div class="app-label">' + it.label + '</div>'
+        + '</div>';
+    }
+    dock.innerHTML = html;
+  }
+
+  function updateDockFocus() {
+    var btns = document.querySelectorAll('#dock .app-btn');
+    for (var i = 0; i < btns.length; i++) {
+      if (i === focusIdx) btns[i].classList.add('focused');
+      else btns[i].classList.remove('focused');
+    }
+  }
+
+  function openAllApps() {
+    if (window.TvBridge) {
+      try { modalApps = JSON.parse(TvBridge.getInstalledAppsJson()); } catch (e) { modalApps = []; }
+    }
+    modalIdx = 0;
+    modalOpen = true;
+    renderModal();
+    document.getElementById('appsModal').classList.add('open');
+  }
+
+  function closeAllApps() {
+    modalOpen = false;
+    document.getElementById('appsModal').classList.remove('open');
+  }
+
+  function renderModal() {
+    var grid = document.getElementById('appsGrid');
+    var html = '';
+    for (var i = 0; i < modalApps.length; i++) {
+      html += '<div class="modal-app' + (i === modalIdx ? ' focused' : '') + '">'
+        + modalApps[i].label + '</div>';
+    }
+    grid.innerHTML = html || '<div style="font-size:13px;color:#94a3b8;">無其他應用程式</div>';
+  }
+
+  function cycleScenePreview() {
+    var curPos = SCENE_ORDER.indexOf(manualSceneOverride);
+    manualSceneOverride = SCENE_ORDER[(curPos + 1) % SCENE_ORDER.length];
+    var scKey = detectSceneKey();
+    var sc = RANDOM_SCENES[scKey];
+    showToast(manualSceneOverride ? ('預覽情境：' + sc.icon + ' ' + sc.name) : ('已恢復自動情境（' + sc.name + '）'));
+    loadRandomBackground(scKey, false);
+  }
+
+  window.onRemoteKey = function(key) {
+    if (modalOpen) {
+      var cols = 4;
+      if (key === 'BACK') { closeAllApps(); return; }
+      if (modalApps.length === 0) return;
+      if (key === 'LEFT') modalIdx = (modalIdx - 1 + modalApps.length) % modalApps.length;
+      else if (key === 'RIGHT') modalIdx = (modalIdx + 1) % modalApps.length;
+      else if (key === 'UP') modalIdx = Math.max(0, modalIdx - cols);
+      else if (key === 'DOWN') modalIdx = Math.min(modalApps.length - 1, modalIdx + cols);
+      else if (key === 'OK') {
+        var target = modalApps[modalIdx];
+        closeAllApps();
+        if (target) launch(target.pkg);
+        return;
+      }
+      renderModal();
+      return;
+    }
+
+    if (key === 'LEFT') {
+      focusIdx = (focusIdx - 1 + DOCK_ITEMS.length) % DOCK_ITEMS.length;
+      updateDockFocus();
+    } else if (key === 'RIGHT') {
+      focusIdx = (focusIdx + 1) % DOCK_ITEMS.length;
+      updateDockFocus();
+    } else if (key === 'OK') {
+      DOCK_ITEMS[focusIdx].action();
+    } else if (key === 'UP') {
+      showToast('正在更新高雄一週天氣…');
+      fetchWeather(true);
+    } else if (key === 'DOWN') {
+      loadRandomBackground(detectSceneKey(), true);
+    } else if (key === 'MENU') {
+      cycleScenePreview();
+    }
+  };
+
+  function startTimers() {
+    if (!clockTimer) clockTimer = setInterval(updateClock, 1000);
+    if (!bgTimer) bgTimer = setInterval(function() { loadRandomBackground(detectSceneKey(), false); }, 3 * 60 * 1000);
+  }
+
+  function stopTimers() {
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    if (bgTimer) { clearInterval(bgTimer); bgTimer = null; }
+  }
+
+  window.onHomeResume = function() {
+    updateClock();
+    updateMem();
+    startTimers();
+    ensureSceneBackground(false);
+    if (Date.now() - lastWeatherFetch > 30 * 60 * 1000) {
+      fetchWeather(false);
+    }
+  };
+
+  window.onHomePause = function() {
+    stopTimers();
+  };
+
+  renderDock();
+  if (window.TvBridge && TvBridge.getAppVersionLine) {
+    document.getElementById('verBar').textContent = TvBridge.getAppVersionLine();
+  }
+  updateClock();
+  updateMem();
+  startTimers();
+  setInterval(function() { fetchWeather(false); }, 30 * 60 * 1000);
+
+  try {
+    var cached = localStorage.getItem(CACHE_KEY);
+    if (cached) renderWeather(JSON.parse(cached));
+  } catch (e) {}
+  ensureSceneBackground(true);
+  fetchWeather(false);
+})();
+</script>
+</body>
+</html>

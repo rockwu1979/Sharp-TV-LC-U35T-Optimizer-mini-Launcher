@@ -1,0 +1,131 @@
+﻿<#
+.SYNOPSIS
+    無須 Android Studio / Gradle，使用純 OpenJDK 17 + Android Build-Tools 34
+    一鍵編譯、v1+v2 簽名並安裝「Sharp 精簡首頁」至 Android TV 6.0.1。
+.EXAMPLE
+    .\build_and_install.ps1 -TvIp 192.168.1.100 -SdkPath "C:\Android\Sdk" -JdkPath "C:\Program Files\Java\jdk-17"
+.EXAMPLE
+    .\build_and_install.ps1 -BuildOnly -SdkPath "C:\Android\Sdk" -JdkPath "C:\Program Files\Java\jdk-17"
+#>
+param(
+    [string]$TvIp = "",
+    [int]$Port = 5555,
+    [string]$AdbPath = "adb",
+    [string]$JdkPath = $env:JAVA_HOME,
+    [string]$SdkPath = $env:ANDROID_HOME,
+    [string]$BuildToolsVer = "34.0.0",
+    [string]$PlatformVer = "android-34",
+    [string]$KeystorePass = $(if ($env:SHARPHOME_KS_PASS) { $env:SHARPHOME_KS_PASS } else { "changeit_local_only" }),
+    [switch]$BuildOnly
+)
+
+$ErrorActionPreference = "Stop"
+$proj = $PSScriptRoot
+
+if (-not $JdkPath -or -not (Test-Path (Join-Path $JdkPath "bin\javac.exe"))) {
+    throw "請透過 -JdkPath 或 JAVA_HOME 指定 JDK 17 路徑。"
+}
+if (-not $SdkPath -or -not (Test-Path (Join-Path $SdkPath "build-tools\$BuildToolsVer\aapt2.exe"))) {
+    throw "請透過 -SdkPath 或 ANDROID_HOME 指定含 platforms\$PlatformVer 與 build-tools\$BuildToolsVer 的 Android SDK 路徑。"
+}
+
+$env:JAVA_HOME = $JdkPath
+$env:ANDROID_HOME = $SdkPath
+$env:PATH = "$JdkPath\bin;$env:PATH"
+
+$bt = Join-Path $SdkPath "build-tools\$BuildToolsVer"
+$androidJar = Join-Path $SdkPath "platforms\$PlatformVer\android.jar"
+$build = Join-Path $proj "build"
+$resDir = Join-Path $proj "res\drawable"
+
+New-Item -ItemType Directory -Force -Path $build, $resDir, (Join-Path $build "gen"), (Join-Path $build "obj"), (Join-Path $build "dex") | Out-Null
+
+# 1. Generate clean TV banner (320x180) & app icon (96x96)
+Add-Type -AssemblyName System.Drawing
+function Make-Png {
+    param([string]$Path, [int]$W, [int]$H, [string]$Text, [float]$FontSize)
+    $bmp = New-Object System.Drawing.Bitmap($W, $H)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $rect = New-Object System.Drawing.Rectangle(0, 0, $W, $H)
+    $brush = New-Object System.Drawing.Drawing2D.LinearGradientBrush(
+        $rect,
+        [System.Drawing.Color]::FromArgb(255, 25, 43, 77),
+        [System.Drawing.Color]::FromArgb(255, 14, 116, 144),
+        45
+    )
+    $g.FillRectangle($brush, $rect)
+    $font = New-Object System.Drawing.Font("Segoe UI", $FontSize, [System.Drawing.FontStyle]::Bold)
+    $sf = New-Object System.Drawing.StringFormat
+    $sf.Alignment = [System.Drawing.StringAlignment]::Center
+    $sf.LineAlignment = [System.Drawing.StringAlignment]::Center
+    $g.DrawString($Text, $font, [System.Drawing.Brushes]::White, [System.Drawing.RectangleF]$rect, $sf)
+    $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $g.Dispose(); $bmp.Dispose()
+}
+Make-Png (Join-Path $resDir "banner.png") 320 180 "Sharp Home" 28
+Make-Png (Join-Path $resDir "ic_launcher.png") 96 96 "SH" 32
+
+# 2. Compile & link resources with aapt2
+Write-Host "=== [1] aapt2 compile & link ==="
+$resZip = Join-Path $build "res.zip"
+& "$bt\aapt2.exe" compile --dir (Join-Path $proj "res") -o $resZip
+$unsignedApk = Join-Path $build "unsigned.apk"
+& "$bt\aapt2.exe" link `
+    -I $androidJar `
+    --manifest (Join-Path $proj "AndroidManifest.xml") `
+    -A (Join-Path $proj "assets") `
+    --java (Join-Path $build "gen") `
+    -o $unsignedApk `
+    $resZip
+
+# 3. Compile Java (Java 8 bytecode for Android 6.0 API 23)
+Write-Host "=== [2] javac ==="
+$javaFiles = @(Get-ChildItem -Path (Join-Path $proj "src"), (Join-Path $build "gen") -Recurse -Filter "*.java" | Select-Object -ExpandProperty FullName)
+& "$JdkPath\bin\javac.exe" -encoding UTF-8 --release 8 -cp $androidJar -d (Join-Path $build "obj") @javaFiles
+if ($LASTEXITCODE -ne 0) { throw "javac failed" }
+
+# 4. Convert .class to classes.dex with d8
+Write-Host "=== [3] d8 ==="
+$classFiles = @(Get-ChildItem -Path (Join-Path $proj "build\obj") -Recurse -Filter "*.class" | Select-Object -ExpandProperty FullName)
+& "$bt\d8.bat" --min-api 23 --lib $androidJar --output (Join-Path $build "dex") @classFiles
+if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
+
+# 5. Package classes.dex
+Write-Host "=== [4] Packaging classes.dex ==="
+Push-Location (Join-Path $build "dex")
+& "$JdkPath\bin\jar.exe" uf $unsignedApk classes.dex
+Pop-Location
+if ($LASTEXITCODE -ne 0) { throw "jar uf failed" }
+
+# 6. Zipalign
+Write-Host "=== [5] zipalign ==="
+$alignedApk = Join-Path $build "aligned.apk"
+& "$bt\zipalign.exe" -f 4 $unsignedApk $alignedApk
+
+# 7. Sign APK (v1 + v2 required for Android 6.0 compatibility)
+Write-Host "=== [6] apksigner (v1 + v2) ==="
+$ks = Join-Path $proj "sharp_home.jks"
+if (-not (Test-Path $ks)) {
+    & "$JdkPath\bin\keytool.exe" -genkeypair -v -keystore $ks -keyalg RSA -keysize 2048 -validity 10000 `
+        -alias sharphome -storepass $KeystorePass -keypass $KeystorePass -dname "CN=SharpHome,O=Local,C=TW"
+}
+$finalApk = Join-Path $proj "sharp_home.apk"
+& "$bt\apksigner.bat" sign --ks $ks --ks-key-alias sharphome --ks-pass "pass:$KeystorePass" --key-pass "pass:$KeystorePass" `
+    --v1-signing-enabled true --v2-signing-enabled true --out $finalApk $alignedApk
+& "$bt\apksigner.bat" verify $finalApk
+Get-Item $finalApk | Select-Object Name, Length
+
+if ($BuildOnly -or -not $TvIp) {
+    Write-Host "=== BUILD DONE: $finalApk ==="
+    exit 0
+}
+
+# 8. Install & launch on Sharp TV
+$dev = "${TvIp}:${Port}"
+Write-Host "=== [7] Installing to $dev ==="
+& $AdbPath connect $dev
+Start-Sleep -Seconds 1
+& $AdbPath -s $dev install -r $finalApk
+& $AdbPath -s $dev shell "am force-stop tw.rock.sharphome; am start -n tw.rock.sharphome/.MainActivity"
+Write-Host "=== INSTALL & LAUNCH DONE ==="
