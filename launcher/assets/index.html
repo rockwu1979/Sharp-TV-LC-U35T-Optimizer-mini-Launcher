@@ -26,17 +26,17 @@
     display: none;
   }
   .bg-img.visible { display: block; }
-  /* Soft top/bottom vignette leaving the center wide open & vivid */
+  /* Soft top/bottom vignette leaving the center & left wide open & vivid */
   .bg-scrim {
     position: fixed; inset: 0; z-index: 1; pointer-events: none;
     background: linear-gradient(
       180deg,
-      rgba(5, 9, 18, 0.72) 0%,
-      rgba(5, 9, 18, 0.22) 24%,
-      rgba(5, 9, 18, 0.04) 48%,
-      rgba(5, 9, 18, 0.16) 66%,
-      rgba(5, 9, 18, 0.78) 84%,
-      rgba(5, 9, 18, 0.92) 100%
+      rgba(5, 9, 18, 0.68) 0%,
+      rgba(5, 9, 18, 0.16) 22%,
+      rgba(5, 9, 18, 0.02) 52%,
+      rgba(5, 9, 18, 0.12) 74%,
+      rgba(5, 9, 18, 0.72) 88%,
+      rgba(5, 9, 18, 0.90) 100%
     );
   }
 
@@ -47,11 +47,13 @@
     display: flex; flex-direction: column; justify-content: space-between;
   }
 
-  /* TOP BAR: Compact Clock + Compact Kaohsiung Current Weather */
-  .top-row {
-    display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+  /* MAIN AREA: Top-Left Clock + Full-Height Right Weather Column down to Dock */
+  .main-area {
+    flex: 1; min-height: 0;
+    display: flex; justify-content: space-between; align-items: stretch; gap: 16px;
+    margin-bottom: 10px;
   }
-  .clock-block { display: flex; flex-direction: column; }
+  .clock-block { display: flex; flex-direction: column; align-self: flex-start; }
   .clock-main { display: flex; align-items: baseline; gap: 7px; }
   .time-hm {
     font-size: 58px; font-weight: 700; letter-spacing: 1px; line-height: 0.98;
@@ -71,63 +73,67 @@
   }
   .dot-online { width: 6px; height: 6px; border-radius: 50%; background: #34d399; }
 
-  /* Compact Current Weather Pill */
-  .current-weather {
-    background: rgba(8, 14, 26, 0.56);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 14px;
-    padding: 9px 15px;
-    display: flex; align-items: center; gap: 11px;
+  /* Compact Current Weather Pill (Top-Right, Muted Dark Palette) */
+  .right-weather-col {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+    height: 100%;
   }
-  .cw-icon { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .current-weather {
+    min-width: 248px; flex-shrink: 0;
+    background: rgba(5, 8, 15, 0.66);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 13px;
+    padding: 8px 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .cw-icon { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; opacity: 0.84; }
   .cw-info { display: flex; flex-direction: column; gap: 2px; }
   .cw-top { display: flex; align-items: baseline; gap: 8px; }
-  .cw-temp { font-size: 30px; font-weight: 700; line-height: 1; color: #ffffff; }
-  .cw-city-desc { font-size: 12.5px; font-weight: 600; color: #e0f2fe; }
-  .cw-meta { font-size: 10.5px; color: #cbd5e1; letter-spacing: 0.2px; }
+  .cw-temp { font-size: 28px; font-weight: 700; line-height: 1; color: #e2e8f0; }
+  .cw-city-desc { font-size: 12px; font-weight: 600; color: #cbd5e1; }
+  .cw-meta { font-size: 10px; color: #94a3b8; letter-spacing: 0.2px; }
 
-  /* MIDDLE: 100% Wide Open Whitespace to Enjoy Dynamic Wallpaper */
-  .middle-spacer { flex: 1; }
+  /* Ultra-Slim Tall 7-Day Forecast Panel (98px wide, muted dark palette) */
+  .forecast-panel {
+    flex: 1; min-height: 0;
+    width: 98px;
+    background: rgba(5, 8, 15, 0.68);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 11px;
+    padding: 5px 5px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 2px;
+  }
+  .day-row {
+    flex: 1;
+    display: flex; flex-direction: column; justify-content: center; gap: 2px;
+    padding: 2px 5px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .day-row.today {
+    background: rgba(51, 65, 85, 0.48);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+  }
+  .day-top {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 2px;
+  }
+  .day-col-date { display: flex; align-items: baseline; gap: 3px; }
+  .day-name { font-weight: 600; color: #cbd5e1; font-size: 9.5px; }
+  .day-date { color: #64748b; font-size: 8px; }
+  .day-rain { color: #7c9cb8; font-size: 8px; white-space: nowrap; }
+  .day-bot {
+    display: flex; align-items: center; justify-content: space-between; gap: 3px;
+  }
+  .day-icon { width: 15px; height: 15px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; opacity: 0.78; }
+  .day-temps { font-size: 10px; font-weight: 600; white-space: nowrap; }
+  .t-max { color: #cbd5e1; }
+  .t-sep { color: #475569; margin: 0 1px; font-weight: 400; }
+  .t-min { color: #7a93b0; font-weight: 500; }
 
-  /* BOTTOM STACK: Compact 7-Day Forecast Strip + Minimalist Dock */
+  /* BOTTOM STACK: Minimalist Dock Only */
   .bottom-stack {
-    display: flex; flex-direction: column; gap: 8px;
+    display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
   }
-
-  .forecast-strip {
-    display: grid; grid-template-columns: repeat(7, 1fr); gap: 7px;
-  }
-  .day-card {
-    background: rgba(8, 14, 26, 0.56);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 10px;
-    padding: 6px 7px;
-    display: flex; flex-direction: column; align-items: center; gap: 2px;
-  }
-  .day-card.today {
-    background: rgba(29, 78, 216, 0.42);
-    border-color: rgba(147, 197, 253, 0.55);
-  }
-  .day-head {
-    width: 100%; display: flex; justify-content: space-between; align-items: baseline;
-    font-size: 10.5px; padding: 0 2px;
-  }
-  .day-name { font-weight: 700; color: #ffffff; }
-  .day-date { color: #94a3b8; font-size: 9.5px; }
-  .day-mid {
-    display: flex; align-items: center; justify-content: center; gap: 5px;
-    margin: 1px 0;
-  }
-  .day-icon { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; }
-  .day-temps { font-size: 12.5px; font-weight: 700; white-space: nowrap; }
-  .t-max { color: #ffffff; }
-  .t-sep { color: #64748b; margin: 0 1px; font-weight: 400; }
-  .t-min { color: #93c5fd; font-weight: 500; }
-  .day-foot {
-    display: flex; align-items: center; justify-content: center; gap: 5px;
-    font-size: 9.5px; color: #cbd5e1; white-space: nowrap;
-  }
-  .day-rain { color: #7dd3fc; }
 
   /* Minimalist App Dock - ZERO transform/transition to eliminate Mali GPU ghosting */
   .dock-wrap { display: flex; flex-direction: column; align-items: center; gap: 5px; }
@@ -211,8 +217,8 @@
 <div class="bg-scrim"></div>
 
 <div class="container">
-  <!-- TOP: Clock + Compact Kaohsiung Current Weather -->
-  <div class="top-row">
+  <!-- MAIN AREA: Top-Left Clock + Right Full-Height Weather Column -->
+  <div class="main-area">
     <div class="clock-block">
       <div class="clock-main">
         <div class="time-hm" id="clockHm">--:--</div>
@@ -226,31 +232,29 @@
       </div>
     </div>
 
-    <div class="current-weather">
-      <div class="cw-icon" id="cwIcon"></div>
-      <div class="cw-info">
-        <div class="cw-top">
-          <div class="cw-temp" id="cwTemp">--°</div>
-          <div class="cw-city-desc">高雄市・<span id="cwDesc">更新中</span></div>
+    <div class="right-weather-col">
+      <div class="current-weather">
+        <div class="cw-icon" id="cwIcon"></div>
+        <div class="cw-info">
+          <div class="cw-top">
+            <div class="cw-temp" id="cwTemp">--°</div>
+            <div class="cw-city-desc">高雄市・<span id="cwDesc">更新中</span></div>
+          </div>
+          <div class="cw-meta" id="cwMeta">體感 --° · 濕度 --% · 今日 --°/--°</div>
         </div>
-        <div class="cw-meta" id="cwMeta">體感 --° · 濕度 --% · 今日 --°/--°</div>
       </div>
+      <div class="forecast-panel" id="forecastGrid"></div>
     </div>
   </div>
 
-  <!-- MIDDLE: 100% Wide Open Whitespace for Random Dynamic Background -->
-  <div class="middle-spacer"></div>
-
-  <!-- BOTTOM: Compact 7-Day Forecast + Minimalist Dock -->
+  <!-- BOTTOM: Minimalist Dock Only -->
   <div class="bottom-stack">
-    <div class="forecast-strip" id="forecastGrid"></div>
-
     <div class="dock-wrap">
       <div class="dock" id="dock"></div>
       <div class="footer-bar">
         <span class="footer-left">◀ ▶ 選擇　● 開啟　▲ 更新天氣　▼ 隨機換背景</span>
         <span class="footer-center" id="sceneTag">🌏 正在從免費圖庫隨機載入背景…</span>
-        <span class="ver-text" id="verBar">Sharp 精簡首頁 v1.2.4（2026-12-30）</span>
+        <span class="ver-text" id="verBar">Sharp 精簡首頁 v1.3.4（2026-12-30）</span>
       </div>
     </div>
   </div>
@@ -272,19 +276,22 @@
   var WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   var SHORT_DAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 
-  // Random live-query pools on Wallhaven public 16:9 SFW general photo API
+  // High-volume random live-query pools on Wallhaven public landscape SFW general photo API
+  // Each query verified with 55 to 34,000+ unique high-res wallpapers
   var RANDOM_SCENES = {
     night: {
       name: '世界夜景', icon: '🌃',
       queries: [
-        { q: 'tokyo night skyline',    label: '日本・東京夜景' },
-        { q: 'hong kong night skyline',label: '香港・維港夜景' },
-        { q: 'new york night skyline', label: '美國・紐約夜景' },
-        { q: 'paris night skyline',    label: '法國・巴黎夜景' },
-        { q: 'london night skyline',   label: '英國・倫敦夜景' },
-        { q: 'seoul night city',       label: '韓國・首爾夜景' },
-        { q: 'singapore night skyline',label: '新加坡・濱海夜景' },
-        { q: 'cityscape night lights', label: '世界都會夜景' }
+        { q: 'city night',       label: '世界城市夜景' },
+        { q: 'cityscape night',  label: '世界都會夜景' },
+        { q: 'night skyline',    label: '璀璨天際線夜景' },
+        { q: 'tokyo night',      label: '日本・東京夜景' },
+        { q: 'japan night',      label: '日本夜晚街景' },
+        { q: 'new york night',   label: '美國・紐約夜景' },
+        { q: 'london night',     label: '英國・倫敦夜景' },
+        { q: 'hong kong night',  label: '香港・維港夜景' },
+        { q: 'paris night',      label: '法國・巴黎夜景' },
+        { q: 'shanghai night',   label: '上海・外灘夜景' }
       ],
       fallback: [
         { id: 'fb_night_1', label: '日本・東京夜景', url: 'https://images.pexels.com/photos/31223311/pexels-photo-31223311.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
@@ -296,10 +303,10 @@
     rain: {
       name: '雨天風景', icon: '🌧️',
       queries: [
-        { q: 'rainy night street',    label: '雨夜城市街景' },
-        { q: 'rain window drops',     label: '細雨窗景' },
-        { q: 'rain landscape nature', label: '雨中自然風景' },
-        { q: 'rain puddles city',     label: '雨滴倒影街景' }
+        { q: 'rainy',       label: '雨天風景' },
+        { q: 'rain city',   label: '雨中城市街景' },
+        { q: 'rain night',  label: '雨夜燈火街景' },
+        { q: 'rain drops',  label: '細雨窗景水珠' }
       ],
       fallback: [
         { id: 'fb_rain_1', label: '雨滴漣漪街景', url: 'https://images.pexels.com/photos/1529360/pexels-photo-1529360.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
@@ -309,9 +316,9 @@
     sunrise: {
       name: '凌晨日出', icon: '🌅',
       queries: [
-        { q: 'sunrise ocean landscape',     label: '海岸日出晨曦' },
-        { q: 'sunrise mountains landscape', label: '群山日出曙光' },
-        { q: 'sunrise clouds sky',          label: '晨曦雲海日出' }
+        { q: 'sunrise',           label: '凌晨日出風景' },
+        { q: 'sunrise mountains', label: '群山日出曙光' },
+        { q: 'sunrise ocean',     label: '海岸金色日出' }
       ],
       fallback: [
         { id: 'fb_sr_1', label: '海岸金色日出', url: 'https://images.pexels.com/photos/3845506/pexels-photo-3845506.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
@@ -321,10 +328,10 @@
     sunset: {
       name: '黃昏夕陽', icon: '🌇',
       queries: [
-        { q: 'sunset landscape sky',    label: '夕陽晚霞風景' },
-        { q: 'sunset ocean golden',     label: '海面金色落日' },
-        { q: 'sunset city skyline',     label: '都會黃昏暮色' },
-        { q: 'sunset mountains clouds', label: '群山橘紅落日' }
+        { q: 'sunset',           label: '夕陽晚霞風景' },
+        { q: 'sunset ocean',     label: '海面金色落日' },
+        { q: 'sunset city',      label: '都會黃昏暮色' },
+        { q: 'sunset mountains', label: '群山橘紅落日' }
       ],
       fallback: [
         { id: 'fb_ss_1', label: '英國・倫敦黃金黃昏', url: 'https://images.pexels.com/photos/460672/pexels-photo-460672.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
@@ -334,10 +341,9 @@
     day: {
       name: '白天風景', icon: '🏞️',
       queries: [
-        { q: 'mountains lake landscape',  label: '高山湖泊風景' },
-        { q: 'nature landscape scenic',   label: '壯闊自然風光' },
-        { q: 'coastline ocean landscape', label: '碧海藍天海岸' },
-        { q: 'forest valley landscape',   label: '晴朗森林山谷' }
+        { q: 'nature landscape', label: '壯闊自然風光' },
+        { q: 'mountains lake',   label: '高山湖泊風景' },
+        { q: 'ocean landscape',  label: '碧海藍天海岸' }
       ],
       fallback: [
         { id: 'fb_day_1', label: '晴朗壯闊高山湖泊', url: 'https://images.pexels.com/photos/417074/pexels-photo-417074.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
@@ -585,11 +591,11 @@
       var rain = (d.precipitation_probability_max && d.precipitation_probability_max[i] != null)
         ? Math.round(d.precipitation_probability_max[i]) : 0;
 
-      html += '<div class="day-card' + (i === 0 ? ' today' : '') + '">'
-        + '<div class="day-head"><span class="day-name">' + name + '</span><span class="day-date">' + dateStr + '</span></div>'
-        + '<div class="day-mid"><div class="day-icon">' + weatherSvg(di.type, 21) + '</div>'
+      html += '<div class="day-row' + (i === 0 ? ' today' : '') + '">'
+        + '<div class="day-top"><div class="day-col-date"><span class="day-name">' + name + '</span><span class="day-date">' + dateStr + '</span></div>'
+        + '<span class="day-rain">' + rain + '%</span></div>'
+        + '<div class="day-bot"><div class="day-icon">' + weatherSvg(di.type, 15) + '</div>'
         + '<div class="day-temps"><span class="t-max">' + tmax + '°</span><span class="t-sep">/</span><span class="t-min">' + tmin + '°</span></div></div>'
-        + '<div class="day-foot"><span>' + di.desc + '</span><span class="day-rain">💧' + rain + '%</span></div>'
         + '</div>';
     }
     grid.innerHTML = html;
@@ -667,13 +673,21 @@
     grid.innerHTML = html || '<div style="font-size:13px;color:#94a3b8;">無其他應用程式</div>';
   }
 
-  function cycleScenePreview() {
-    var curPos = SCENE_ORDER.indexOf(manualSceneOverride);
-    manualSceneOverride = SCENE_ORDER[(curPos + 1) % SCENE_ORDER.length];
+  function setScenePreview(sceneKey) {
+    manualSceneOverride = sceneKey;
     var scKey = detectSceneKey();
     var sc = RANDOM_SCENES[scKey];
-    showToast(manualSceneOverride ? ('預覽情境：' + sc.icon + ' ' + sc.name) : ('已恢復自動情境（' + sc.name + '）'));
+    if (manualSceneOverride) {
+      showToast(sc.icon + ' 預覽：' + sc.name + '（按 ▼ 換圖・按 0 恢復自動）', 3000);
+    } else {
+      showToast('✨ 已恢復自動情境（目前：' + sc.icon + ' ' + sc.name + '）', 2600);
+    }
     loadRandomBackground(scKey, false);
+  }
+
+  function cycleScenePreview() {
+    var curPos = SCENE_ORDER.indexOf(manualSceneOverride);
+    setScenePreview(SCENE_ORDER[(curPos + 1) % SCENE_ORDER.length]);
   }
 
   window.onRemoteKey = function(key) {
@@ -710,6 +724,18 @@
       loadRandomBackground(detectSceneKey(), true);
     } else if (key === 'MENU') {
       cycleScenePreview();
+    } else if (key === 'NUM0') {
+      setScenePreview(null);
+    } else if (key === 'NUM1') {
+      setScenePreview('night');
+    } else if (key === 'NUM2') {
+      setScenePreview('rain');
+    } else if (key === 'NUM3') {
+      setScenePreview('sunrise');
+    } else if (key === 'NUM4') {
+      setScenePreview('sunset');
+    } else if (key === 'NUM5') {
+      setScenePreview('day');
     }
   };
 

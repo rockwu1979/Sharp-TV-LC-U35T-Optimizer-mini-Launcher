@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -76,10 +77,15 @@ public class MainActivity extends Activity {
     private final ExecutorService bgExecutor = Executors.newSingleThreadExecutor();
     private final Random random = new Random();
     private final LinkedList<String> recentWallIds = new LinkedList<>();
+    private final Map<String, LinkedList<String[]>> queryPools = new HashMap<>();
+    private static final int MAX_RECENT_IDS = 200;
+    private static final String PREFS_NAME = "sharphome_prefs";
+    private static final String KEY_RECENT_IDS = "recent_wall_ids";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        loadRecentWallIds();
         initCustomSsl();
 
         webView = new WebView(this);
@@ -342,6 +348,40 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
+    private void loadRecentWallIds() {
+        try {
+            SharedPreferences sp = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+            String saved = sp.getString(KEY_RECENT_IDS, "");
+            if (saved != null && !saved.isEmpty()) {
+                for (String id : saved.split(",")) {
+                    if (!id.isEmpty() && !recentWallIds.contains(id)) {
+                        recentWallIds.addLast(id);
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void rememberWallId(String wallId) {
+        if (wallId == null || wallId.isEmpty()) return;
+        recentWallIds.remove(wallId);
+        recentWallIds.addLast(wallId);
+        while (recentWallIds.size() > MAX_RECENT_IDS) {
+            recentWallIds.removeFirst();
+        }
+        try {
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < recentWallIds.size(); i++) {
+                if (i > 0) sb.append(',');
+                sb.append(recentWallIds.get(i));
+            }
+            getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_RECENT_IDS, sb.toString())
+                    .apply();
+        } catch (Exception ignored) {}
+    }
+
     private boolean isProtectedCorePkg(String pkg) {
         if (pkg == null || pkg.isEmpty()) return true;
         if (pkg.equals(getPackageName())) return true;
@@ -416,6 +456,18 @@ public class MainActivity extends Activity {
                 case KeyEvent.KEYCODE_NUMPAD_ENTER: key = "OK"; break;
                 case KeyEvent.KEYCODE_BACK: key = "BACK"; break;
                 case KeyEvent.KEYCODE_MENU: key = "MENU"; break;
+                case KeyEvent.KEYCODE_0:
+                case KeyEvent.KEYCODE_NUMPAD_0: key = "NUM0"; break;
+                case KeyEvent.KEYCODE_1:
+                case KeyEvent.KEYCODE_NUMPAD_1: key = "NUM1"; break;
+                case KeyEvent.KEYCODE_2:
+                case KeyEvent.KEYCODE_NUMPAD_2: key = "NUM2"; break;
+                case KeyEvent.KEYCODE_3:
+                case KeyEvent.KEYCODE_NUMPAD_3: key = "NUM3"; break;
+                case KeyEvent.KEYCODE_4:
+                case KeyEvent.KEYCODE_NUMPAD_4: key = "NUM4"; break;
+                case KeyEvent.KEYCODE_5:
+                case KeyEvent.KEYCODE_NUMPAD_5: key = "NUM5"; break;
                 default: break;
             }
             if (key != null && webView != null) {
@@ -427,7 +479,9 @@ public class MainActivity extends Activity {
             if (c == KeyEvent.KEYCODE_DPAD_LEFT || c == KeyEvent.KEYCODE_DPAD_RIGHT
                     || c == KeyEvent.KEYCODE_DPAD_UP || c == KeyEvent.KEYCODE_DPAD_DOWN
                     || c == KeyEvent.KEYCODE_DPAD_CENTER || c == KeyEvent.KEYCODE_ENTER
-                    || c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_MENU) {
+                    || c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_MENU
+                    || (c >= KeyEvent.KEYCODE_0 && c <= KeyEvent.KEYCODE_5)
+                    || (c >= KeyEvent.KEYCODE_NUMPAD_0 && c <= KeyEvent.KEYCODE_NUMPAD_5)) {
                 return true;
             }
         }
@@ -469,52 +523,66 @@ public class MainActivity extends Activity {
             }).start();
         }
 
-        // Fetches a random 16:9 SFW real-photo wallpaper from Wallhaven public API
+        // Fetches a random landscape SFW real-photo wallpaper from Wallhaven public API
+        // Uses per-query shuffled pool + 200-ID persistent history to avoid repeats & rate limits
         @JavascriptInterface
         public void fetchRandomWallpaper(final String query, final String label, final int reqToken) {
             bgExecutor.execute(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        String q = URLEncoder.encode(query, "UTF-8");
-                        String apiUrl = "https://wallhaven.cc/api/v1/search?q=" + q
-                                + "&categories=100&purity=100&ratios=16x9&atleast=1920x1080"
-                                + "&sorting=random&seed=" + randomSeed(6);
-                        String jsonStr = httpGetString(apiUrl);
-                        JSONObject root = new JSONObject(jsonStr);
-                        JSONArray data = root.optJSONArray("data");
-                        if (data == null || data.length() == 0) {
-                            notifyBgError(reqToken);
-                            return;
+                        LinkedList<String[]> pool = queryPools.get(query);
+                        if (pool == null) {
+                            pool = new LinkedList<>();
+                            queryPools.put(query, pool);
                         }
 
-                        List<JSONObject> preferred = new ArrayList<>();
-                        List<JSONObject> fallback = new ArrayList<>();
-                        for (int i = 0; i < data.length(); i++) {
-                            JSONObject item = data.optJSONObject(i);
-                            if (item == null) continue;
-                            String id = item.optString("id", "");
-                            String path = item.optString("path", "");
-                            long fsize = item.optLong("file_size", 0);
-                            if (id.isEmpty() || path.isEmpty()) continue;
-                            if (!recentWallIds.contains(id) && fsize > 0 && fsize <= 5200000) {
-                                preferred.add(item);
-                            } else {
-                                fallback.add(item);
+                        if (pool.isEmpty()) {
+                            String q = URLEncoder.encode(query, "UTF-8");
+                            String apiUrl = "https://wallhaven.cc/api/v1/search?q=" + q
+                                    + "&categories=100&purity=100&ratios=landscape&atleast=1920x1080"
+                                    + "&sorting=random&seed=" + randomSeed(6);
+                            String jsonStr = httpGetString(apiUrl);
+                            JSONObject root = new JSONObject(jsonStr);
+                            JSONArray data = root.optJSONArray("data");
+                            if (data == null || data.length() == 0) {
+                                notifyBgError(reqToken);
+                                return;
+                            }
+
+                            List<String[]> fresh = new ArrayList<>();
+                            List<String[]> seen = new ArrayList<>();
+                            for (int i = 0; i < data.length(); i++) {
+                                JSONObject item = data.optJSONObject(i);
+                                if (item == null) continue;
+                                String id = item.optString("id", "").replaceAll("[^a-zA-Z0-9]", "");
+                                String path = item.optString("path", "");
+                                long fsize = item.optLong("file_size", 0);
+                                if (id.isEmpty() || path.isEmpty() || fsize > 6500000) continue;
+                                if (!recentWallIds.contains(id)) {
+                                    fresh.add(new String[] { id, path });
+                                } else {
+                                    seen.add(new String[] { id, path });
+                                }
+                            }
+                            Collections.shuffle(fresh, random);
+                            Collections.shuffle(seen, random);
+                            pool.addAll(fresh);
+                            if (pool.isEmpty()) {
+                                pool.addAll(seen);
                             }
                         }
 
-                        List<JSONObject> pool = !preferred.isEmpty() ? preferred : fallback;
                         if (pool.isEmpty()) {
                             notifyBgError(reqToken);
                             return;
                         }
 
-                        JSONObject pick = pool.get(random.nextInt(pool.size()));
-                        String wallId = pick.optString("id").replaceAll("[^a-zA-Z0-9]", "");
-                        String imgUrl = pick.optString("path");
-                        recentWallIds.addLast(wallId);
-                        while (recentWallIds.size() > 40) recentWallIds.removeFirst();
+                        String[] pick = pool.removeFirst();
+                        String wallId = pick[0];
+                        String imgUrl = pick[1];
+                        rememberWallId(wallId);
+                        Log.i(TAG, "Picked random wall=" + wallId + " query=" + query + " poolLeft=" + pool.size());
 
                         final String fileName = "bg_wh_" + wallId + ".jpg";
                         final File target = new File(getCacheDir(), fileName);
