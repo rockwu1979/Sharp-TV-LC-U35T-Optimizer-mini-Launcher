@@ -7,6 +7,7 @@
       2. scripts/lib/adb_common.ps1 核心安全函式與腳本安全合約測試
       3. SharpHomeLogic.java 純 Java 單元測試
       4. 開源倉庫金鑰、Token／私鑰與非範例程式碼硬編碼內網 IP 掃描
+      5. Android 6 Mock ADB 端對端整合測試（初始 -> 安裝 -> 02 -> 重複 02 -> 03 -> 99 還原比對，以及 Wi-Fi 防呆與遠端非 0 失敗案例）
 .EXAMPLE
     .\tests\run_tests.ps1
 #>
@@ -37,7 +38,7 @@ Write-Host "============================================================"
 # ------------------------------------------------------------------
 # Suite 1: PowerShell AST Syntax Validation
 # ------------------------------------------------------------------
-Write-Host "`n[1/4] PowerShell AST Syntax Checks"
+Write-Host "`n[1/5] PowerShell AST Syntax Checks"
 $psFiles = @(Get-ChildItem -Path $repoRoot -Recurse -Filter "*.ps1")
 foreach ($f in $psFiles) {
     $tokens = $null
@@ -51,7 +52,7 @@ foreach ($f in $psFiles) {
 # ------------------------------------------------------------------
 # Suite 2: adb_common.ps1 Unit Tests & Script Contracts
 # ------------------------------------------------------------------
-Write-Host "`n[2/4] PowerShell Helper Unit Tests & Script Contracts"
+Write-Host "`n[2/5] PowerShell Helper Unit Tests & Script Contracts"
 . (Join-Path $repoRoot "scripts\lib\adb_common.ps1")
 
 $svcA = "com.example.other/.OtherAccessibilityService"
@@ -129,7 +130,7 @@ Assert-True "99_restore_sharp_tv.ps1 fallback includes screen_off_timeout" ($res
 # ------------------------------------------------------------------
 # Suite 3: Java Unit Tests (SharpHomeLogicTest)
 # ------------------------------------------------------------------
-Write-Host "`n[3/4] Java Pure-Logic Unit Tests (SharpHomeLogicTest)"
+Write-Host "`n[3/5] Java Pure-Logic Unit Tests (SharpHomeLogicTest)"
 $javac = $null
 $javaExe = $null
 $jdkCandidates = @()
@@ -179,7 +180,7 @@ if ($javac -and $javaExe) {
 # ------------------------------------------------------------------
 # Suite 4: Repository Hygiene & Secret Scan
 # ------------------------------------------------------------------
-Write-Host "`n[4/4] Repository Hygiene & Secret Scan"
+Write-Host "`n[4/5] Repository Hygiene & Secret Scan"
 $jksFiles = @(Get-ChildItem -Path $repoRoot -Recurse -File -Include "*.jks","*.keystore","*.p12")
 Assert-True "No signing keystores (.jks/.keystore/.p12) in repo" ($jksFiles.Count -eq 0)
 
@@ -217,6 +218,227 @@ foreach ($cf in $codeFiles) {
     }
 }
 Assert-True "No hardcoded RFC1918 LAN IPv4 addresses in runnable code" ($ipHits.Count -eq 0) ($ipHits -join ", ")
+
+# ------------------------------------------------------------------
+# Suite 5: Android 6 Mock ADB End-to-End Integration Tests
+# ------------------------------------------------------------------
+Write-Host "`n[5/5] Android 6 Mock ADB End-to-End Integration Tests"
+$mockAdb = Join-Path $PSScriptRoot "mock_adb.cmd"
+$mockWork = Join-Path ([System.IO.Path]::GetTempPath()) ("sharphome_mock_" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Force -Path $mockWork | Out-Null
+
+function New-CleanMockTvState {
+    param([string]$Eth0Ip = "198.51.100.50", [bool]$Eth0Up = $true, [string]$FailRegex = "")
+    return [ordered]@{
+        eth0Up       = $Eth0Up
+        eth0Ip       = $Eth0Ip
+        failCmdRegex = $FailRegex
+        packages     = @("com.android.printspooler", "com.android.dreams.basic", "com.google.android.marvin.talkback")
+        grants       = [ordered]@{}
+        appops       = [ordered]@{}
+        settings     = [ordered]@{
+            global = [ordered]@{
+                wifi_on                                = "1"
+                wifi_scan_always_enabled               = "1"
+                ble_scan_always_enabled                = "1"
+                wifi_networks_available_notification_on = "1"
+                window_animation_scale                 = "1.0"
+                transition_animation_scale             = "1.0"
+                animator_duration_scale                = "1.0"
+                power_sounds_enabled                   = "1"
+                wifi_watchdog_on                       = "1"
+                send_action_app_error                  = "1"
+                package_verifier_enable                = "1"
+                wait_for_debugger                      = "0"
+            }
+            system = [ordered]@{
+                window_animation_scale     = "1.0"
+                transition_animation_scale = "1.0"
+                haptic_feedback_enabled    = "1"
+                lockscreen_sounds_enabled  = "1"
+                dtmf_tone                  = "1"
+                screen_off_timeout         = "1200000"
+            }
+            secure = [ordered]@{
+                location_providers_allowed     = "gps,network"
+                screensaver_enabled            = "1"
+                sleep_timeout                  = "-1"
+                enabled_accessibility_services = "com.example.other/.OtherA11y"
+                accessibility_enabled          = "1"
+                enabled_notification_listeners = "com.google.android.leanbacklauncher/.recommendations.NotificationsService"
+            }
+        }
+    }
+}
+
+function Write-MockState {
+    param([string]$Path, $StateObj)
+    $json = $StateObj | ConvertTo-Json -Depth 10
+    [System.IO.File]::WriteAllText($Path, $json, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+function Read-MockState {
+    param([string]$Path)
+    return (Get-Content -Path $Path -Raw -Encoding utf8 | ConvertFrom-Json)
+}
+
+function Invoke-ScriptChild {
+    param([string]$ScriptFile, [string[]]$ScriptArgs)
+    $prev = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = "Continue"
+        $out = & powershell -NoProfile -ExecutionPolicy Bypass -File $ScriptFile @ScriptArgs 2>&1
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+    return [PSCustomObject]@{
+        ExitCode = $code
+        Output   = (($out | ForEach-Object { $_.ToString() }) -join "`n")
+    }
+}
+
+$prevMockEnv = $env:MOCK_ADB_STATE
+try {
+    $s02 = Join-Path $repoRoot "scripts\02_optimize_sharp_tv.ps1"
+    $s03 = Join-Path $repoRoot "scripts\03_enable_sharp_home.ps1"
+    $s99 = Join-Path $repoRoot "scripts\99_restore_sharp_tv.ps1"
+
+    # 5A: Verify mock_adb strictly enforces Android 6 semantics
+    $stA = Join-Path $mockWork "state_a.json"
+    Write-MockState $stA (New-CleanMockTvState)
+    $env:MOCK_ADB_STATE = $stA
+    $rawFalse = (& $mockAdb -s "198.51.100.50:5555" shell 'false; echo __ADB_RC=$?' 2>&1) -join "`n"
+    $falseLocalExit = $LASTEXITCODE
+    Assert-True "Mock ADB Android 6: shell local exit=0 on remote failure, __ADB_RC=1" (($falseLocalExit -eq 0) -and ($rawFalse -match '__ADB_RC=1'))
+
+    $rawBadLoc = (& $mockAdb -s "198.51.100.50:5555" shell 'settings put secure location_providers_allowed gps; echo __ADB_RC=$?' 2>&1) -join "`n"
+    $badLocLocalExit = $LASTEXITCODE
+    Assert-True "Mock ADB Android 6: rejects location_providers_allowed without +/-" (($badLocLocalExit -eq 0) -and ($rawBadLoc -match '__ADB_RC=1'))
+
+    # 5B: Full E2E flow: initial -> install -> 02 -DisableWifi -> repeat 02 -> 03 -> 99
+    $stE2E = Join-Path $mockWork "state_e2e.json"
+    $bkE2E = Join-Path $mockWork "backup_e2e.json"
+    $initialObj = New-CleanMockTvState -Eth0Ip "198.51.100.50" -Eth0Up $true
+    Write-MockState $stE2E $initialObj
+    $env:MOCK_ADB_STATE = $stE2E
+
+    # Capture initial normalized settings snapshot for final comparison
+    $initState = Read-MockState $stE2E
+
+    # Simulate installing sharp_home.apk
+    & $mockAdb -s "198.51.100.50:5555" install -r "dummy_sharp_home.apk" | Out-Null
+    $afterInstall = Read-MockState $stE2E
+    Assert-True "E2E install adds tw.rock.sharphome" (@($afterInstall.packages) -contains "tw.rock.sharphome")
+
+    # Run 02 -DisableWifi
+    $r02 = Invoke-ScriptChild $s02 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkE2E, "-DisableWifi")
+    Assert-True "E2E 02_optimize_sharp_tv.ps1 -DisableWifi exits 0" ($r02.ExitCode -eq 0) "exit=$($r02.ExitCode)"
+    Assert-True "E2E backup_original_settings.json created cleanly" (Test-Path $bkE2E)
+    $bkJson1 = Get-Content $bkE2E -Raw -Encoding utf8
+    $bkObj1 = $bkJson1 | ConvertFrom-Json
+    Assert-True "E2E backup marks suspectedPreModified=false on clean TV" (-not $bkObj1.suspectedPreModified)
+
+    $after02 = Read-MockState $stE2E
+    Assert-True "E2E 02 applied wifi_on=0, anim=0.5, cleared location, appops=ignore" (
+        ($after02.settings.global.wifi_on -eq "0") -and
+        ($after02.settings.global.window_animation_scale -eq "0.5") -and
+        (-not $after02.settings.secure.PSObject.Properties["location_providers_allowed"]) -and
+        ($after02.appops.'com.android.printspooler|WAKE_LOCK' -eq "ignore")
+    )
+
+    # Repeat 02_optimize_sharp_tv.ps1 -> must NOT overwrite existing backup
+    $r02Repeat = Invoke-ScriptChild $s02 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkE2E, "-DisableWifi")
+    $bkJson2 = Get-Content $bkE2E -Raw -Encoding utf8
+    Assert-True "E2E repeating 02 exits 0 and preserves original backup byte-for-byte" (($r02Repeat.ExitCode -eq 0) -and ($bkJson1 -eq $bkJson2))
+
+    # Run 03_enable_sharp_home.ps1
+    $r03 = Invoke-ScriptChild $s03 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkE2E)
+    Assert-True "E2E 03_enable_sharp_home.ps1 exits 0" ($r03.ExitCode -eq 0) "exit=$($r03.ExitCode)"
+    $after03 = Read-MockState $stE2E
+    Assert-True "E2E 03 merges accessibility service without overwriting third-party service" (
+        $after03.settings.secure.enabled_accessibility_services -eq "com.example.other/.OtherA11y:tw.rock.sharphome/tw.rock.sharphome.HomeGuardService"
+    )
+    Assert-True "E2E 03 merges notification listener without overwriting leanback service" (
+        $after03.settings.secure.enabled_notification_listeners -eq "com.google.android.leanbacklauncher/.recommendations.NotificationsService:tw.rock.sharphome/tw.rock.sharphome.MediaBridgeService"
+    )
+    Assert-True "E2E 03 grants WRITE_SETTINGS + WRITE_SECURE_SETTINGS & sets timeouts" (
+        ($after03.appops.'tw.rock.sharphome|WRITE_SETTINGS' -eq "allow") -and
+        (@($after03.grants.'tw.rock.sharphome') -contains "android.permission.WRITE_SECURE_SETTINGS") -and
+        ($after03.settings.system.screen_off_timeout -eq "2147483647")
+    )
+
+    # Run 99_restore_sharp_tv.ps1
+    $r99 = Invoke-ScriptChild $s99 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkE2E)
+    Assert-True "E2E 99_restore_sharp_tv.ps1 exits 0" ($r99.ExitCode -eq 0) "exit=$($r99.ExitCode)"
+    $after99 = Read-MockState $stE2E
+
+    Assert-True "E2E 99 uninstalls tw.rock.sharphome" (@($after99.packages) -notcontains "tw.rock.sharphome")
+    Assert-True "E2E 99 preserves third-party accessibility & notification services" (
+        ($after99.settings.secure.enabled_accessibility_services -eq "com.example.other/.OtherA11y") -and
+        ($after99.settings.secure.enabled_notification_listeners -eq "com.google.android.leanbacklauncher/.recommendations.NotificationsService")
+    )
+
+    # Compare every setting key across global/system/secure against initial state
+    $settingDiffs = @()
+    foreach ($ns in @("global", "system", "secure")) {
+        $initNs = $initState.settings.$ns
+        $finNs  = $after99.settings.$ns
+        $allKeys = @(@($initNs.PSObject.Properties.Name) + @($finNs.PSObject.Properties.Name) | Sort-Object -Unique)
+        foreach ($k in $allKeys) {
+            $vInit = if ($initNs.PSObject.Properties[$k]) { [string]$initNs.$k } else { "" }
+            $vFin  = if ($finNs.PSObject.Properties[$k])  { [string]$finNs.$k }  else { "" }
+            if ($ns -eq "secure" -and $k -eq "location_providers_allowed") {
+                if (-not (Test-LocationProvidersEqual -ExpectedCsv $vInit -ActualCsv $vFin)) {
+                    $settingDiffs += "$ns/$k ($vInit vs $vFin)"
+                }
+            } elseif ($vInit -ne $vFin) {
+                $settingDiffs += "$ns/$k ($vInit vs $vFin)"
+            }
+        }
+    }
+    Assert-True "E2E 99 restores ALL global/system/secure settings to exact initial values" ($settingDiffs.Count -eq 0) ($settingDiffs -join "; ")
+
+    $appopsRestored = $true
+    foreach ($pkg in @("com.android.printspooler", "com.android.dreams.basic", "com.google.android.marvin.talkback")) {
+        $k = "${pkg}|WAKE_LOCK"
+        $v = if ($after99.appops.PSObject.Properties[$k]) { $after99.appops.$k } else { "default" }
+        if ($v -ne "default" -and $v -ne "allow") { $appopsRestored = $false }
+    }
+    Assert-True "E2E 99 restores ALL WAKE_LOCK appops to default" $appopsRestored
+
+    # 5C: Failure Case - Wi-Fi IP with -DisableWifi must abort with ZERO changes
+    $stWifi = Join-Path $mockWork "state_wifi.json"
+    $bkWifi = Join-Path $mockWork "backup_wifi.json"
+    Write-MockState $stWifi (New-CleanMockTvState -Eth0Ip "198.51.100.10" -Eth0Up $true)
+    $env:MOCK_ADB_STATE = $stWifi
+    $beforeWifiSnap = ((Read-MockState $stWifi).settings | ConvertTo-Json -Depth 10 -Compress)
+    $rWifi = Invoke-ScriptChild $s02 @("-TvIp", "198.51.100.99", "-AdbPath", $mockAdb, "-BackupPath", $bkWifi, "-DisableWifi")
+    $afterWifiSnap = ((Read-MockState $stWifi).settings | ConvertTo-Json -Depth 10 -Compress)
+    Assert-True "Failure case: Wi-Fi -DisableWifi aborts (exit!=0), no backup, zero setting changes" (
+        ($rWifi.ExitCode -ne 0) -and (-not (Test-Path $bkWifi)) -and ($beforeWifiSnap -eq $afterWifiSnap)
+    )
+
+    # 5D: Failure Case - Remote Android 6 command returns __ADB_RC=1 (local adb shell exit=0) -> scripts must fail
+    $stFail02 = Join-Path $mockWork "state_fail02.json"
+    $bkFail02 = Join-Path $mockWork "backup_fail02.json"
+    Write-MockState $stFail02 (New-CleanMockTvState -Eth0Ip "198.51.100.50" -Eth0Up $true -FailRegex "^appops set com\.android\.printspooler")
+    $env:MOCK_ADB_STATE = $stFail02
+    $rFail02 = Invoke-ScriptChild $s02 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkFail02)
+    Assert-True "Failure case: 02 reports failure (exit!=0) when remote appops returns __ADB_RC=1" ($rFail02.ExitCode -ne 0)
+
+    $stFail03 = Join-Path $mockWork "state_fail03.json"
+    $bkFail03 = Join-Path $mockWork "backup_fail03.json"
+    $objFail03 = New-CleanMockTvState -Eth0Ip "198.51.100.50" -Eth0Up $true -FailRegex "^pm grant tw\.rock\.sharphome"
+    $objFail03.packages += "tw.rock.sharphome"
+    Write-MockState $stFail03 $objFail03
+    $env:MOCK_ADB_STATE = $stFail03
+    $rFail03 = Invoke-ScriptChild $s03 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkFail03)
+    Assert-True "Failure case: 03 reports failure (exit!=0) when remote pm grant returns __ADB_RC=1" ($rFail03.ExitCode -ne 0)
+} finally {
+    $env:MOCK_ADB_STATE = $prevMockEnv
+    Remove-Item -Path $mockWork -Recurse -Force -ErrorAction SilentlyContinue
+}
 
 Write-Host "`n============================================================"
 Write-Host ("  TOTAL: {0} passed, {1} failed" -f $script:Passed, $script:Failed)
