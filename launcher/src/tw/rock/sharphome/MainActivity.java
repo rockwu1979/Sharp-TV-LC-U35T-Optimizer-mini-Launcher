@@ -613,7 +613,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersionLine() {
-            String ver = "1.8.0";
+            String ver = "1.8.1";
             try {
                 ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception ignored) {}
@@ -625,7 +625,7 @@ public class MainActivity extends Activity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception ignored) {
-                return "1.8.0";
+                return "1.8.1";
             }
         }
     }

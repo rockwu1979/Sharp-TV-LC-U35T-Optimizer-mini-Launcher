@@ -143,6 +143,22 @@ public final class SharpHomeLogic {
     }
 
     /**
+     * Checks whether a colon-separated Android secure setting (e.g. enabled_accessibility_services)
+     * contains the exact service component entry. Used by BootReceiver to stay inert after -KeepApp restore.
+     */
+    public static boolean isServiceEnabledInColonList(String colonList, String targetComponent) {
+        if (colonList == null || colonList.isEmpty() || targetComponent == null || targetComponent.isEmpty()) {
+            return false;
+        }
+        for (String item : colonList.split(":")) {
+            if (targetComponent.equals(item.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Returns true only for HTTPS URLs (blocks cleartext http://, file://, javascript:, etc.).
      */
     public static boolean isHttpsUrl(String url) {

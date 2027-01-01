@@ -19,6 +19,7 @@ import android.util.Log;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -496,16 +497,41 @@ public class MediaSessionMonitor {
         }).start();
     }
 
+    private static final int MAX_ART_BYTES = 3 * 1024 * 1024; // 3 MB safety cap for album/video art
+
     private Bitmap downloadSmallBitmap(String imgUrl) {
+        if (!SharpHomeLogic.isHttpsUrl(imgUrl)) return null;
         for (int attempt = 0; attempt < 2; attempt++) {
             HttpURLConnection conn = null;
             try {
                 URL url = new URL(imgUrl);
                 conn = sslHelper.openConnection(url, attempt == 0);
                 if (conn.getResponseCode() == 200) {
+                    ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                    byte[] buf = new byte[8192];
+                    int n;
+                    int total = 0;
                     try (InputStream is = conn.getInputStream()) {
-                        return BitmapFactory.decodeStream(is);
+                        while ((n = is.read(buf)) != -1) {
+                            total += n;
+                            if (total > MAX_ART_BYTES) {
+                                Log.w(TAG, "Aborted media art exceeding 3 MB limit");
+                                return null;
+                            }
+                            baos.write(buf, 0, n);
+                        }
                     }
+                    byte[] data = baos.toByteArray();
+                    if (data.length < 128) return null;
+                    BitmapFactory.Options bounds = new BitmapFactory.Options();
+                    bounds.inJustDecodeBounds = true;
+                    BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+                    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+                    BitmapFactory.Options opts = new BitmapFactory.Options();
+                    opts.inSampleSize = SharpHomeLogic.computeInSampleSize(bounds.outWidth, bounds.outHeight, 360, 360);
+                    opts.inPreferredConfig = Bitmap.Config.RGB_565;
+                    return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
                 }
             } catch (Exception ignored) {
             } finally {

@@ -142,20 +142,21 @@ public class PowerController {
         restoreSystemScreenTimeout();
     }
 
+    /**
+     * Keeps the display awake during Photo Frame mode without touching WindowManager.screenBrightness.
+     * Visual dimming is handled solely by the WebView .frame-dimmer overlay to prevent double-dimming
+     * on devices that honor both hardware backlight and overlay dimming.
+     */
     private void applyPhotoFrameWindowFlags(final boolean enabled, final int brightnessPct) {
         activity.runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    WindowManager.LayoutParams lp = activity.getWindow().getAttributes();
                     if (enabled) {
                         activity.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                        lp.screenBrightness = SharpHomeLogic.clampBrightnessFraction(brightnessPct);
                     } else {
                         activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-                        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
                     }
-                    activity.getWindow().setAttributes(lp);
                 } catch (Exception ignored) {}
             }
         });

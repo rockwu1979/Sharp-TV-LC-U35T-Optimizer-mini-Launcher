@@ -5,10 +5,12 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.util.Log;
 
 public class BootReceiver extends BroadcastReceiver {
     private static final String TAG = "SharpHome";
+    private static final String GUARD_COMPONENT = "tw.rock.sharphome/tw.rock.sharphome.HomeGuardService";
 
     @Override
     public void onReceive(final Context context, Intent intent) {
@@ -16,6 +18,14 @@ public class BootReceiver extends BroadcastReceiver {
         String action = intent.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
                 || "android.intent.action.QUICKBOOT_POWERON".equals(action)) {
+            // Respect restore (-KeepApp): if HomeGuardService is no longer enabled, stay completely inert on reboot
+            String enabledServices = Settings.Secure.getString(
+                    context.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (!SharpHomeLogic.isServiceEnabledInColonList(enabledServices, GUARD_COMPONENT)) {
+                Log.i(TAG, "BootReceiver skipped: HomeGuardService is not enabled");
+                return;
+            }
+
             Log.i(TAG, "BootReceiver triggered: " + action);
             // Arm HomeGuardService window for 25s so Sharp's SmartCentralActivity cannot steal focus
             HomeGuardService.armAutoHomeWindow(25000L);

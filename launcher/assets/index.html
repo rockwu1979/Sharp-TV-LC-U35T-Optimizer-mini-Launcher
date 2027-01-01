@@ -434,7 +434,7 @@
       <div class="footer-bar">
         <span class="footer-left" id="hintLeft">◀ ▶ Select　● Open　▲ Weather　▼ Wallpaper</span>
         <span class="footer-center" id="sceneTag">🌏 Loading random wallpaper…</span>
-        <span class="ver-text" id="verBar">Sharp Home v1.8.0 (2027-01-01)</span>
+        <span class="ver-text" id="verBar">Sharp Home v1.8.1 (2027-01-01)</span>
       </div>
     </div>
   </div>
@@ -829,15 +829,32 @@
       var raw = localStorage.getItem(SETTINGS_KEY);
       if (raw) {
         var obj = JSON.parse(raw);
-        for (var k in userSettings) {
-          if (obj.hasOwnProperty(k)) userSettings[k] = obj[k];
+        if (obj && typeof obj === 'object') {
+          if (obj.lang === 'en' || obj.lang === 'zh-TW') userSettings.lang = obj.lang;
+          if (obj.locationMode === 'system' || obj.locationMode === 'custom') userSettings.locationMode = obj.locationMode;
+          if (typeof obj.customCity === 'string' && obj.customCity.length <= 64) userSettings.customCity = obj.customCity;
+          if (typeof obj.customCountry === 'string' && obj.customCountry.length <= 64) userSettings.customCountry = obj.customCountry;
+          if (typeof obj.customLat === 'number' && isFinite(obj.customLat) && obj.customLat >= -90 && obj.customLat <= 90) {
+            userSettings.customLat = obj.customLat;
+          }
+          if (typeof obj.customLon === 'number' && isFinite(obj.customLon) && obj.customLon >= -180 && obj.customLon <= 180) {
+            userSettings.customLon = obj.customLon;
+          }
+          if (typeof obj.customTz === 'string' && obj.customTz.length > 0 && obj.customTz.length <= 64) userSettings.customTz = obj.customTz;
+          if (typeof obj.photoFrameMin === 'number' && [0, 1, 3, 5, 10, 15, 30].indexOf(obj.photoFrameMin) !== -1) {
+            userSettings.photoFrameMin = obj.photoFrameMin;
+          }
+          if (typeof obj.autoPowerOffMin === 'number' && [0, 1, 10, 15, 30, 45, 60, 90, 120].indexOf(obj.autoPowerOffMin) !== -1) {
+            userSettings.autoPowerOffMin = obj.autoPowerOffMin;
+          }
+          if (typeof obj.frameBrightness === 'number' && [10, 20, 30, 40, 50, 70, 100].indexOf(obj.frameBrightness) !== -1) {
+            userSettings.frameBrightness = obj.frameBrightness;
+          }
+          if (typeof obj.frameIntervalSec === 'number' && [15, 30, 60, 180].indexOf(obj.frameIntervalSec) !== -1) {
+            userSettings.frameIntervalSec = obj.frameIntervalSec;
+          }
+          if (typeof obj.autoSpotify === 'boolean') userSettings.autoSpotify = obj.autoSpotify;
         }
-      }
-      if (userSettings.lang !== 'en' && userSettings.lang !== 'zh-TW') {
-        userSettings.lang = 'en';
-      }
-      if (userSettings.locationMode !== 'system' && userSettings.locationMode !== 'custom') {
-        userSettings.locationMode = 'system';
       }
     } catch (e) {}
   }
@@ -897,7 +914,7 @@
   var bgFallbackStage = 0;
   var manualSceneOverride = null;
   var SCENE_ORDER = [null, 'night', 'rain', 'sunrise', 'sunset', 'day'];
-  var appVersionName = '1.8.0';
+  var appVersionName = '1.8.1';
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -1722,10 +1739,22 @@
     document.getElementById('appsModal').classList.remove('open');
   }
 
+  var APPS_PAGE_SIZE = 16; // 4 columns x 4 rows per page
+
   function renderModal() {
     var grid = document.getElementById('appsGrid');
+    var totalPages = Math.max(1, Math.ceil(modalApps.length / APPS_PAGE_SIZE));
+    var page = Math.floor(modalIdx / APPS_PAGE_SIZE);
+    var start = page * APPS_PAGE_SIZE;
+    var end = Math.min(modalApps.length, start + APPS_PAGE_SIZE);
+    var pageTag = totalPages > 1
+      ? (isZh() ? ('（第 ' + (page + 1) + '/' + totalPages + ' 頁）') : (' (Page ' + (page + 1) + '/' + totalPages + ')'))
+      : '';
+    document.getElementById('appsModalTitle').innerHTML =
+      escapeHtml(L().appsTitle + pageTag) + ' <span>' + escapeHtml(L().appsHint) + '</span>';
+
     var html = '';
-    for (var i = 0; i < modalApps.length; i++) {
+    for (var i = start; i < end; i++) {
       html += '<div class="modal-app' + (i === modalIdx ? ' focused' : '') + '">'
         + escapeHtml(modalApps[i].label) + '</div>';
     }
@@ -1908,7 +1937,7 @@
   loadSystemLocation();
   applyFrameDimmerStyle();
   if (window.TvBridge && TvBridge.getAppVersionName) {
-    appVersionName = TvBridge.getAppVersionName() || '1.8.0';
+    appVersionName = TvBridge.getAppVersionName() || '1.8.1';
   }
   applyLanguageUI();
   if (window.TvBridge && TvBridge.getNowPlayingJson) {
