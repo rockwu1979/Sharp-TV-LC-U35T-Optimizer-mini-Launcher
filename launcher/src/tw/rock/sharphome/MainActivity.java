@@ -501,7 +501,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersionLine() {
-            String ver = "1.7.0";
+            String ver = "1.7.1";
             try {
                 ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception ignored) {}

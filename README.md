@@ -1,6 +1,6 @@
 # Sharp LC-U35T（Android TV 6.0.1）老舊智慧電視深度優化與 Sharp Home 精簡首頁
 
-這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp Home（`tw.rock.sharphome` v1.7.0）」** 精簡首頁的開源專案。
+這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp Home（`tw.rock.sharphome` v1.7.1）」** 精簡首頁的開源專案。
 
 所有系統調整皆在 **免 Root（Non-Root）** 環境下透過 ADB 完成；優化與啟用腳本在修改前會自動將電視原本的設定快照至 `backup_original_settings.json`，並可透過 [scripts/99_restore_sharp_tv.ps1](scripts/99_restore_sharp_tv.ps1) 讀回備份還原系統設定與移除 App（詳細還原邊界請見下方 [還原原廠狀態與邊界說明](#還原原廠狀態與邊界說明)）。
 
@@ -72,7 +72,7 @@
 | 使用者介面 → 卡片預覽 | **停用** | 降低 1.31 GB RAM 滑動卡片時的記憶體尖峰與掉幀 |
 | 自動幀率切換 (AFR) | **關閉** | 避免換片黑屏閃爍與音畫同步異常 |
 
-### 階段四：打造並部署專屬「Sharp Home」(`tw.rock.sharphome` v1.7.0)
+### 階段四：打造並部署專屬「Sharp Home」(`tw.rock.sharphome` v1.7.1)
 
 專為老舊 Android TV 6.0.1 與 1.31 GB RAM 量身打造的極輕量電視首頁 App（[launcher/](launcher/)，約 85 KB）：
 
@@ -126,6 +126,18 @@ sharp-tv-optimizer/
 └── README.md
 ```
 
+#### 權限清單與用途透明說明
+
+Sharp Home 為了在免 Root 的 Android TV 6.0.1 上實現「實體 Home 鍵瞬回」、「背景播放小卡」與「自動關機真正硬體休眠」，會請求以下較高權限；所有權限皆只用於本機電視控制、絕不回傳任何外部伺服器，且還原時可完整撤銷：
+
+| 權限／服務 | 用途與對應原始碼 | 還原與撤銷方式 |
+| :--- | :--- | :--- |
+| **`WRITE_SECURE_SETTINGS`** | **較高系統權限**，僅在 [PowerController.java](launcher/src/tw/rock/sharphome/PowerController.java) 中於「自動關機」觸發時寫入 `screensaver_enabled=0` 與 `sleep_timeout=10000`（避開 Android TV 跳進 Google Backdrop 螢幕保護程式，改為真正硬體休眠），並於下次喚醒時恢復 `sleep_timeout=-1`。若不需要自動關機功能，可略過 `pm grant` 不授權。 | 執行 `99_restore_sharp_tv.ps1` 預設會解除安裝 App，或手動執行 `pm revoke tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS` |
+| **`WRITE_SETTINGS`** (`appops`) | 僅在 [PowerController.java](launcher/src/tw/rock/sharphome/PowerController.java) 中調整 `screen_off_timeout` 配合自動關機與喚醒恢復。 | 解除安裝或 `appops set tw.rock.sharphome WRITE_SETTINGS default` |
+| **`BIND_ACCESSIBILITY_SERVICE`** (`HomeGuardService`) | 僅在 [HomeGuardService.java](launcher/src/tw/rock/sharphome/HomeGuardService.java) 中攔截遙控器實體 `KEYCODE_HOME` 與開機／喚醒被 Sharp HDMI 蓋過時拉回首頁；不讀取密碼或畫面文字。 | `99_restore_sharp_tv.ps1` 只從冒號清單移除自身項目，保留其他無障礙服務 |
+| **`BIND_NOTIFICATION_LISTENER_SERVICE`** (`MediaBridgeService`) | 僅用於向系統 `MediaSessionManager` 取得目前正在播放的媒體資訊（歌名、進度、控制按鈕），不讀取一般通知內容。 | `99_restore_sharp_tv.ps1` 只從冒號清單移除自身項目，保留原廠通知服務 |
+| **`KILL_BACKGROUND_PROCESSES`** | 僅在按下「⚡ 清理背景程式」或切換不同影音 App 時清理非核心背景 App，保護所有系統、Sharp 與 MediaTek 核心套件。 | 僅在使用者操作時觸發 |
+
 #### 遙控器操作一覽
 - **`◀` `▶`**：選擇項目　｜　**`●` 確定**：開啟／執行
 - **`▲`**：播音樂時焦點上移至迷你播放卡（無音樂時手動更新天氣）
@@ -154,26 +166,32 @@ sharp-tv-optimizer/
 執行還原腳本即可依據備份檔案 `backup_original_settings.json` 還原系統設定、從無障礙與通知監聽清單中**僅移除 Sharp Home 自己那兩項**（保留其他第三方服務），並**預設解除安裝 `tw.rock.sharphome`**（若希望保留 App 僅還原設定，可加上 `-KeepApp`）：
 ```powershell
 .\scripts\99_restore_sharp_tv.ps1 -TvIp <電視區網IP>
+
+# 若電視在建立備份前曾跑過舊版腳本（備份檔標記 suspectedPreModified=true），
+# 可改用 -UseStockDefaults 強制套用 Android TV 標準預設值（含 screen_off_timeout=1200000）：
+.\scripts\99_restore_sharp_tv.ps1 -TvIp <電視區網IP> -UseStockDefaults
 ```
 
 **還原邊界說明**：
-- **可自動精準還原**：所有由 `02_optimize_sharp_tv.ps1`、`03_enable_sharp_home.ps1` 與 `build_and_install.ps1` 修改的 `global` / `system` / `secure` 設定、`appops`、`Sharp Home` 服務與 App 本身。
+- **可自動精準還原**：所有由 `02_optimize_sharp_tv.ps1`、`03_enable_sharp_home.ps1` 與 `launcher/build_and_install.ps1` 修改的 `global` / `system` / `secure` 設定、定位（`+provider/-provider` 讀回比對）、`appops`（讀回比對）、`Sharp Home` 服務與 App 本身。三支腳本皆共用同一份 `scripts/backup_original_settings.json`，並會在安裝或修改前優先建立備份。
+- **已修改狀態備份偵測**：若首次建立備份時偵測到電視已套用過舊版優化（例如動畫倍率已為 `0.5` 或 `screen_off_timeout=2147483647`），備份檔會自動標記 `"suspectedPreModified": true` 並提醒「非原廠值」，可手動核對 JSON 或使用 `-UseStockDefaults`。
 - **需手動處理的項目**：
   1. 若您在階段二透過電視原生「設定 → 應用程式」手動停用了預載系統 App（如 Google Play 電影／音樂），需於電視設定介面手動重新「啟用」。
-  2. 若 `backup_original_settings.json` 遺失（例如在不同電腦執行還原），腳本會改用安全的標準預設值還原並明確提示警告。
+  2. 若 `backup_original_settings.json` 遺失（例如在不同電腦執行還原），腳本會改用 Android TV 標準預設值（含 `screen_off_timeout=1200000`）還原並明確提示警告。
 
 ---
 
 ## 版本更新紀錄（摘要）
 
-完整 28 個版本號細項請參閱 **[CHANGELOG.md](CHANGELOG.md)**：
+完整 29 個版本號細項與真實時間戳（含 **2027-01-01 20:20 導入 Claude 進行外部 Code Review 驗證** 之完整迭代歷程）請參閱 **[CHANGELOG.md](CHANGELOG.md)**：
 
-- **v1.7.0**：腳本全面加入修改前原值備份與精準還原、服務清單單項增刪、`-DisableWifi` 有線 `eth0` 防呆、Android 6 `+provider/-provider` 定位語法與嚴格錯誤檢查；`MainActivity.java` 重構拆分為 6 個專責模組；新增 PowerShell + Java 自動化測試套件與完整安全提醒。
-- **v1.6.0 – v1.6.2**：新增 **Sharp Home 專屬設定頁面**、外網中斷本機快取風景離線輪播，以及透過 `WRITE_SECURE_SETTINGS` 關閉 Backdrop 螢幕保護程式達成真正硬體休眠自動關機。
-- **v1.5.0 – v1.5.2**：新增 **電子相框模式**（隱藏程式列、調暗、30 秒換圖、無音樂自動啟動 Spotify 並輪詢 `isMusicActive()` 出聲後返回相框，數字鍵 `9` 預覽）與清理背景同步清除小卡。
-- **v1.4.0 – v1.4.4**：正式更名為 **Sharp Home**；新增左下角 **迷你媒體播放卡**（Spotify 綠點＋SmartTube 紅點）、假播放靜音偵測喚醒與跨 App 自動靜音切換。
-- **v1.3.0 – v1.3.5**：萬張級寬螢幕隨機圖庫池＋24 張洗牌＋200 張歷史去重、數字鍵 `0`～`5` 預覽、`98px` 超纖細暗色系右側一週天氣欄，並修復冷開機與待機喚醒停在 HDMI 畫面的問題。
-- **v1.0.0 – v1.2.6**：內嵌 22 張公開根憑證解決 Android 6 HTTPS 過期問題、消除 Mali GPU 殘影、串接 Wallhaven 免費圖庫與 1080p 降採樣快取、新增一鍵清理背景程式與免 Root 開機／Home 鍵守護，首版公開發佈。
+- **v1.7.1（2027-01-01 21:07｜回應 Claude `20:58` 二次複驗）**：修復 Android 6 `adb shell` 不回傳遠端退出碼盲區（`__ADB_RC=$?`）、`build_and_install.ps1` 改於安裝啟動前先備份、新增已修改備份偵測與 `-UseStockDefaults`、無備份 fallback 補齊 `screen_off_timeout`、定位／`appops` 讀回比對驗證、75 項測試全過與權限透明說明。
+- **v1.7.0（2027-01-01 20:50｜回應 Claude `20:20` 首次審查起點）**：腳本全面加入修改前原值備份與精準還原、服務清單單項增刪、`-DisableWifi` 有線 `eth0` 防呆、Android 6 `+provider/-provider` 定位語法；`MainActivity.java` 重構拆分為 6 個專責模組；新增 PowerShell + Java 自動化測試套件與安全提醒。
+- **v1.6.0 – v1.6.2（2027-01-01 19:20 – 20:10）**：新增 **Sharp Home 專屬設定頁面**、外網中斷本機快取風景離線輪播，以及透過 `WRITE_SECURE_SETTINGS` 關閉 Backdrop 螢幕保護程式達成真正硬體休眠自動關機（`v1.6.1` 為 Claude 首次審查基準版）。
+- **v1.5.0 – v1.5.2（2027-01-01 18:30 – 19:00）**：新增 **電子相框模式**（隱藏程式列、調暗、30 秒換圖、無音樂自動啟動 Spotify 並輪詢 `isMusicActive()` 出聲後返回相框，數字鍵 `9` 預覽）與清理背景同步清除小卡。
+- **v1.4.0 – v1.4.4（2027-01-01 17:45 – 18:15）**：正式更名為 **Sharp Home**；新增左下角 **迷你媒體播放卡**（Spotify 綠點＋SmartTube 紅點）、假播放靜音偵測喚醒與跨 App 自動靜音切換。
+- **v1.3.0 – v1.3.5（2026-12-30 23:45 – 2027-01-01 17:34）**：萬張級寬螢幕隨機圖庫池＋24 張洗牌＋200 張歷史去重、數字鍵 `0`～`5` 預覽、`98px` 超纖細暗色系右側一週天氣欄，並修復冷開機與待機喚醒停在 HDMI 畫面的問題。
+- **v1.0.0 – v1.2.6（2026-12-30 19:00 – 21:20）**：內嵌 22 張公開根憑證解決 Android 6 HTTPS 過期問題、消除 Mali GPU 殘影、串接 Wallhaven 免費圖庫與 1080p 降採樣快取、新增一鍵清理背景程式與免 Root 開機／Home 鍵守護，首版公開發佈。
 
 ---
 
