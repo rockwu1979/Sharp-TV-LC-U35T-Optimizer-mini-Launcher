@@ -53,6 +53,9 @@ public class MainActivity extends Activity {
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private SslHelper sslHelper;
     private WallpaperRepository wallpaperRepo;
+    private LocalMediaRepository localMediaRepo;
+    private LocalAudioPlayer localAudioPlayer;
+    private LocalUploadServer localUploadServer;
     private MediaSessionMonitor mediaMonitor;
     private PowerController powerController;
 
@@ -91,7 +94,8 @@ public class MainActivity extends Activity {
 
         sslHelper = new SslHelper(this);
         wallpaperRepo = new WallpaperRepository(this, sslHelper);
-        mediaMonitor = new MediaSessionMonitor(this, sslHelper, uiHandler, new MediaSessionMonitor.StateListener() {
+        localMediaRepo = new LocalMediaRepository(this);
+        MediaSessionMonitor.StateListener mediaStateSink = new MediaSessionMonitor.StateListener() {
             @Override
             public void onNowPlayingJsonChanged(String json) {
                 if (webView != null) {
@@ -99,8 +103,35 @@ public class MainActivity extends Activity {
                             "if(window.onMediaState)window.onMediaState(" + JSONObject.quote(json) + ");", null);
                 }
             }
+        };
+        localAudioPlayer = new LocalAudioPlayer(this, localMediaRepo, uiHandler, mediaStateSink);
+        localUploadServer = new LocalUploadServer(this, localMediaRepo, uiHandler, new LocalUploadServer.UploadListener() {
+            @Override
+            public void onMediaChanged(String action, String filename, int photoCount, int trackCount) {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "if(window.onLocalMediaUploaded)window.onLocalMediaUploaded("
+                                    + JSONObject.quote(action) + ","
+                                    + JSONObject.quote(filename) + ","
+                                    + photoCount + ","
+                                    + trackCount + ");", null);
+                }
+            }
         });
-        powerController = new PowerController(this, uiHandler, mediaMonitor);
+        mediaMonitor = new MediaSessionMonitor(this, sslHelper, uiHandler, new MediaSessionMonitor.StateListener() {
+            @Override
+            public void onNowPlayingJsonChanged(String json) {
+                // Keep local MP3 card visible if external sessions are idle while local MP3 is active
+                if (localAudioPlayer != null && localAudioPlayer.isActive() && "{\"active\":false}".equals(json)) {
+                    return;
+                }
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "if(window.onMediaState)window.onMediaState(" + JSONObject.quote(json) + ");", null);
+                }
+            }
+        });
+        powerController = new PowerController(this, uiHandler, mediaMonitor, localAudioPlayer);
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#080d18"));
@@ -166,6 +197,9 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if (localUploadServer != null) {
+            localUploadServer.stopServer();
+        }
         if (webView != null) {
             webView.evaluateJavascript("if(window.onHomePause)window.onHomePause();", null);
             webView.onPause();
@@ -175,6 +209,11 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (localUploadServer != null) {
+            localUploadServer.stopServer();
+        }
+        localAudioPlayer.shutdown();
+        localMediaRepo.shutdown();
         mediaMonitor.release();
         wallpaperRepo.shutdown();
         super.onDestroy();
@@ -249,6 +288,7 @@ public class MainActivity extends Activity {
     }
 
     private void killNonCoreBackgroundAppsAsync() {
+        localAudioPlayer.stopAndRelease();
         mediaMonitor.stopAndClearActiveMedia();
         final String selfPkg = getPackageName();
         new Thread(new Runnable() {
@@ -446,7 +486,44 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void fetchRandomWallpaper(String query, String label, int reqToken) {
-            wallpaperRepo.fetchRandomWallpaper(query, label, reqToken, mediaMonitor.isPlayingNow(), wallpaperCallback);
+            boolean audioBusy = mediaMonitor.isPlayingNow() || localAudioPlayer.isPlaying();
+            wallpaperRepo.fetchRandomWallpaper(query, label, reqToken, audioBusy, wallpaperCallback);
+        }
+
+        @JavascriptInterface
+        public void fetchLocalPhoto(int reqToken) {
+            localMediaRepo.loadNextLocalPhoto(reqToken, wallpaperCallback);
+        }
+
+        @JavascriptInterface
+        public String getLocalMediaSummaryJson() {
+            return localMediaRepo.getSummaryJson();
+        }
+
+        @JavascriptInterface
+        public boolean startLocalMusic() {
+            mediaMonitor.stopAndClearActiveMedia();
+            return localAudioPlayer.startIfAvailable();
+        }
+
+        @JavascriptInterface
+        public void stopLocalMusic() {
+            localAudioPlayer.stopAndRelease();
+        }
+
+        @JavascriptInterface
+        public String startUploadServer() {
+            return localUploadServer.startServer();
+        }
+
+        @JavascriptInterface
+        public void stopUploadServer() {
+            localUploadServer.stopServer();
+        }
+
+        @JavascriptInterface
+        public String getUploadServerStatusJson() {
+            return localUploadServer.getStatusJson();
         }
 
         @JavascriptInterface
@@ -467,6 +544,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean launchApp(String pkg) {
             try {
+                localAudioPlayer.stopAndRelease();
                 mediaMonitor.stopOtherActiveMedia(pkg);
                 if ("jp.co.sharp.av.android.smartcentral".equals(pkg)) {
                     HomeGuardService.markUserOpenedTv();
@@ -560,26 +638,45 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getNowPlayingJson() {
+            if (localAudioPlayer.isActive()) {
+                return localAudioPlayer.getNowPlayingJson();
+            }
             return mediaMonitor.getCachedNowPlayingJson();
         }
 
         @JavascriptInterface
         public void mediaPlayPause() {
-            mediaMonitor.togglePlayPause();
+            if (localAudioPlayer.isActive()) {
+                localAudioPlayer.togglePlayPause();
+            } else {
+                mediaMonitor.togglePlayPause();
+            }
         }
 
         @JavascriptInterface
         public void mediaNext() {
-            mediaMonitor.skipNext();
+            if (localAudioPlayer.isActive()) {
+                localAudioPlayer.skipNext();
+            } else {
+                mediaMonitor.skipNext();
+            }
         }
 
         @JavascriptInterface
         public void mediaPrev() {
-            mediaMonitor.skipPrevious();
+            if (localAudioPlayer.isActive()) {
+                localAudioPlayer.skipPrevious();
+            } else {
+                mediaMonitor.skipPrevious();
+            }
         }
 
         @JavascriptInterface
         public void mediaOpenApp() {
+            if (localAudioPlayer.isActive()) {
+                localAudioPlayer.stopAndRelease();
+                return;
+            }
             String pkg = mediaMonitor.getActivePackage();
             if (pkg != null && !pkg.isEmpty()) {
                 launchApp(pkg);
@@ -589,6 +686,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void enterPhotoFrameMode(int brightnessPct, boolean autoPlaySpotify) {
             powerController.enterPhotoFrameMode(brightnessPct, autoPlaySpotify);
+        }
+
+        @JavascriptInterface
+        public void enterPhotoFrameModeV2(int brightnessPct, String musicSourceMode) {
+            powerController.enterPhotoFrameModeWithSource(brightnessPct, musicSourceMode);
         }
 
         @JavascriptInterface
@@ -613,11 +715,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersionLine() {
-            String ver = "1.8.1";
+            String ver = "1.9.0";
             try {
                 ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception ignored) {}
-            return "Sharp Home v" + ver + " (2027-01-01)";
+            return "Sharp Home v" + ver + " (2027-01-02)";
         }
 
         @JavascriptInterface
@@ -625,7 +727,7 @@ public class MainActivity extends Activity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception ignored) {
-                return "1.8.1";
+                return "1.9.0";
             }
         }
     }

@@ -2,11 +2,11 @@
 
 # Sharp LC-U35T（Android TV 6.0.1）老舊智慧電視深度優化與 Sharp Home 精簡首頁
 
-這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp Home（`tw.rock.sharphome` v1.8.1）」** 精簡首頁的開源專案。
+這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp Home（`tw.rock.sharphome` v1.9.0）」** 精簡首頁的開源專案。
 
 所有系統調整皆在 **免 Root（Non-Root）** 環境下透過 ADB 完成；優化與啟用腳本在修改前會自動將電視原本的設定快照至 `backup_original_settings.json`，並可透過 [scripts/99_restore_sharp_tv.ps1](scripts/99_restore_sharp_tv.ps1) 讀回備份還原系統設定與移除 App（詳細還原邊界請見下方 [還原原廠狀態與邊界說明](#還原原廠狀態與邊界說明)）。
 
-> **免編譯直接下載安裝**：前往 [Releases 頁面](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest) 下載最新簽名好的 `sharp_home.apk`（約 93 KB）。完整版本演進請見 [CHANGELOG.zh-TW.md](CHANGELOG.zh-TW.md)（[English Changelog](CHANGELOG.md)）。
+> **免編譯直接下載安裝**：前往 [Releases 頁面](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest) 下載最新簽名好的 `sharp_home.apk`（約 128 KB）。完整版本演進請見 [CHANGELOG.zh-TW.md](CHANGELOG.zh-TW.md)（[English Changelog](CHANGELOG.md)）。
 
 > [!CAUTION]
 > **重要安全提醒（必讀）**：Sharp LC-U35T 的 Android 系統安全性修補停留在 **2018-08-05**。完成優化、安裝並確認一切運作正常後，**務必回到電視「設定 → 開發人員選項」關閉「網路偵錯 / USB 偵錯（5555 埠）」**，避免同區網內未授權的裝置透過 ADB 存取您的電視。
@@ -15,13 +15,13 @@
 
 ## 實機畫面預覽
 
-| Spotify 內嵌迷你播放卡（夕陽晚霞） | Sharp Home 專屬設定頁面 |
+| SD 卡個人相片＋離線本機 MP3 迷你播放卡（v1.9.0） | Sharp Home 專屬設定頁面（11 項設定，v1.9.0） |
 | :---: | :---: |
-| ![Spotify 內嵌迷你播放卡](docs/screenshots/home_v140_spotify_card.png) | ![Sharp Home 設定頁面](docs/screenshots/home_v160_settings.png) |
+| ![個人相片與本機 MP3 播放卡](docs/screenshots/home_v190_local_mp3.png) | ![Sharp Home 設定頁面](docs/screenshots/home_v190_settings.png) |
 
-| 電子相框模式（隱藏程式列＋調暗＋30 秒換圖＋背景音樂） | 超纖細暗色系右側一週天氣欄（世界城市夜景） |
+| 電子相框模式（隱藏程式列＋調暗＋30 秒換圖＋背景音樂） | Spotify 內嵌迷你播放卡（夕陽晚霞） |
 | :---: | :---: |
-| ![電子相框模式](docs/screenshots/home_v150_photoframe.png) | ![世界城市夜景](docs/screenshots/home_v134_live.png) |
+| ![電子相框模式](docs/screenshots/home_v150_photoframe.png) | ![Spotify 內嵌迷你播放卡](docs/screenshots/home_v140_spotify_card.png) |
 
 ---
 
@@ -74,11 +74,23 @@
 | 使用者介面 → 卡片預覽 | **停用** | 降低 1.31 GB RAM 滑動卡片時的記憶體尖峰與掉幀 |
 | 自動幀率切換 (AFR) | **關閉** | 避免換片黑屏閃爍與音畫同步異常 |
 
-### 階段四：打造並部署專屬「Sharp Home」(`tw.rock.sharphome` v1.8.1)
+### 階段四：打造並部署專屬「Sharp Home」(`tw.rock.sharphome` v1.9.0)
 
-專為老舊 Android TV 6.0.1 與 1.31 GB RAM 量身打造的極輕量電視首頁 App（[launcher/](launcher/)，約 93 KB）：
+專為老舊 Android TV 6.0.1 與 1.31 GB RAM 量身打造的極輕量電視首頁 App（[launcher/](launcher/)，約 128 KB）：
 
 #### 核心特色
+- **本機 SD 卡／電視個人相片輪播＋原生離線 MP3/FLAC 播放器（`LocalMediaRepository` ＋ `LocalAudioPlayer`）**：
+  - 自動掃描外接可攜式 SD/USB（`/storage/<UUID>/`）與電視內建儲存的個人相片（`JPG`/`PNG`/`WEBP`）與音樂（`MP3`/`M4A`/`FLAC`/`OGG`/`WAV`）；個人相片以 1080p `RGB_565` 輸出至快取並透過 `https://local.sharphome/` 安全提供（維持 `setAllowFileAccess(false)`）。
+  - 採用純原生 **`MediaExtractor` ＋ `MediaCodec`（優先選用 `OMX.google.*` 軟體解碼器）＋ `AudioTrack`** 直接輸出 16-bit PCM，徹底避開 MediaTek MT5890 原廠 `OMX.MTK.AUDIO.DECODER.DSPMP3` 無聲陷阱，實測 **0.67 秒離線開播、CPU 僅 2%、零斷音**，並整合青藍色 `本機 MP3` 迷你播放卡（含 `⏹ 停止` 鍵）。
+  - 設定選單支援 **相框圖片來源**（`混播（預設）`／`內建（SD/電視）`／`網路`）與 **相框背景音樂**（`混播（預設）`／`內建 MP3`／`Spotify（熱門榜）`／`SmartTube（最高點播）`／`關閉`），即時顯示偵測到的本機相片與曲目數。
+- **隨開即用離線 QR Code ＋區網 HTTP 手機上傳功能（`QrCodeGenerator` ＋ `LocalUploadServer`）**：
+  - 內建零第三方依賴之 ISO/IEC 18004 離線 QR Code 產生器（Version 3-M / 4-M 銳利向量 SVG），點選程式列「掃碼上傳」才暫時開啟區網 HTTP 伺服器（預設 `8765` 埠），每次隨機產生 6 位數安全 PIN（QR 網址自帶驗證碼、常數時間比對）。
+  - 手機或電腦免裝 App 掃碼即可多選上傳相片與 MP3/FLAC（8 KB 串流寫入零 OOM、單檔上限 30 MB、優先寫入外接 SD 卡、保留 20 MB 緩衝、支援線上檢視與刪除），關閉彈窗、離開首頁或閒置 15 分鐘立即關埠零常駐風險。
+- **8 格智慧動態程式列**：
+  - 前 5 格依使用次數自動往前推送（預設 `SmartTube`、`掃碼上傳`、`Spotify`、`電視 / 訊號源`、`電子相框`，從「所有應用程式」開啟的第三方 App 也會自動參與排序）；後 3 格固定為 `所有應用程式` ＋ `Sharp 設定` ＋ `清理背景程式`。
+- **公開網路點播熱門曲目模式（Spotify 熱門榜 ＋ SmartTube 最高點播音樂）**：
+  - **Spotify（熱門榜）**：無暫停中既有工作階段時，自動播放 **Spotify Global Top 50** 全球網路最高點播榜，出聲後自動退回電子相框。
+  - **SmartTube（最高點播）**：直接沿用上次登入帳戶（絕不硬寫任何個人帳號），於電子相框觸發後的 28 秒限時視窗內自動切至「音樂」題材分頁，解析畫面上各張卡片的 YouTube 公開觀看次數（`萬`/`億`/`K`/`M`/`views`），自動點播觀看數最高的音樂影片並在背景播放。
 - **雙語介面（預設英文＋繁體中文即時切換）與動態天氣地區設定**：
   - 預設採 **英文版（English）**，可在「Sharp 設定」中即時切換為 **繁體中文**（全介面立即生效、免重開）。
   - **預設系統內定位置**：透過 Android 系統時區自動對應城市與座標（零定位權限、不外洩 IP）。
@@ -115,11 +127,15 @@ sharp-tv-optimizer/
 │       ├── MainActivity.java              # Activity 生命週期、WebView、遙控器按鍵與薄型 TvBridge
 │       ├── SslHelper.java                 # 22 張內嵌公開根憑證與 TLSv1.2 HTTP 傳輸
 │       ├── WallpaperRepository.java       # Wallhaven 隨機池、1080p 降採樣、10 張 LRU 快取與離線輪播
+│       ├── LocalMediaRepository.java      # 外接 SD/USB 與內建相片／音訊掃描與可寫目標路由
+│       ├── LocalAudioPlayer.java          # 原生 MediaExtractor + OMX.google 軟解 + AudioTrack PCM 播放器
+│       ├── QrCodeGenerator.java           # 零依賴離線 ISO/IEC 18004 QR Code 產生器（V3-M/V4-M SVG）
+│       ├── LocalUploadServer.java         # 隨開隨關 PIN 保護區網 HTTP 上傳與媒體管理伺服器
 │       ├── MediaSessionMonitor.java       # Spotify/SmartTube 雙支援、假播放偵測與跨 App 靜音
-│       ├── PowerController.java           # 電子相框亮度、Spotify 自動起播返回與硬體休眠自動關機
+│       ├── PowerController.java           # 電子相框亮度、多來源背景音樂與硬體休眠自動關機
 │       ├── SharpHomeLogic.java            # 零 Android 相依純 Java 核心邏輯（可供 JDK 直接單測）
-│       ├── HomeGuardService.java          # 無障礙服務：Home 鍵瞬回與開機／喚醒守護
-│       ├── BootReceiver.java              # 開機廣播接收器
+│       ├── HomeGuardService.java          # 無障礙服務：Home 鍵瞬回、開機守護與限時 SmartTube 音樂引導
+│       ├── BootReceiver.java              # 開機廣播接收器（受 HomeGuardService 狀態閘門保護）
 │       └── MediaBridgeService.java        # 通知監聽器橋接 MediaSession
 ├── scripts/
 │   ├── lib/adb_common.ps1                 # 共用嚴格 ADB 檢查、讀回驗證、冒號清單增刪、eth0 防呆與備份
@@ -130,8 +146,8 @@ sharp-tv-optimizer/
 ├── tests/
 │   ├── run_tests.ps1                      # PowerShell AST、adb_common 單測、Java 單測、安全掃描與 Mock ADB 整合測試
 │   ├── mock_adb.cmd / mock_adb.ps1        # Android 6 行為模擬器（shell 本地 exit=0、__ADB_RC、定位 +/- 語法）
-│   └── java/SharpHomeLogicTest.java       # SharpHomeLogic 純 Java 單元測試（56 項斷言）
-├── CHANGELOG.md / CHANGELOG.zh-TW.md      # v1.0.0 ～ v1.8.1 雙語完整版本更新細項
+│   └── java/SharpHomeLogicTest.java       # SharpHomeLogic 與 QrCodeGenerator 純 Java 單元測試（77 項斷言）
+├── CHANGELOG.md / CHANGELOG.zh-TW.md      # v1.0.0 ～ v1.9.0 雙語完整版本更新細項
 └── README.md / README.zh-TW.md            # 英文優先預設首頁與繁體中文完整說明
 ```
 
@@ -143,7 +159,8 @@ Sharp Home 為了在免 Root 的 Android TV 6.0.1 上實現「實體 Home 鍵瞬
 | :--- | :--- | :--- |
 | **`WRITE_SECURE_SETTINGS`** | **較高系統權限**，僅在 [PowerController.java](launcher/src/tw/rock/sharphome/PowerController.java) 中於「自動關機」觸發時寫入 `screensaver_enabled=0` 與 `sleep_timeout=10000`（避開 Android TV 跳進 Google Backdrop 螢幕保護程式，改為真正硬體休眠），並於下次喚醒時恢復 `sleep_timeout=-1`。若不需要自動關機功能，可略過 `pm grant` 不授權。 | 執行 `99_restore_sharp_tv.ps1` 預設會解除安裝 App，或手動執行 `pm revoke tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS` |
 | **`WRITE_SETTINGS`** (`appops`) | 僅在 [PowerController.java](launcher/src/tw/rock/sharphome/PowerController.java) 中調整 `screen_off_timeout` 配合自動關機與喚醒恢復。 | 解除安裝或 `appops set tw.rock.sharphome WRITE_SETTINGS default` |
-| **`BIND_ACCESSIBILITY_SERVICE`** (`HomeGuardService`) | 僅在 [HomeGuardService.java](launcher/src/tw/rock/sharphome/HomeGuardService.java) 中攔截遙控器實體 `KEYCODE_HOME` 與開機／喚醒被 Sharp HDMI 蓋過時拉回首頁；不讀取密碼或畫面文字。 | `99_restore_sharp_tv.ps1` 只從冒號清單移除自身項目，保留其他無障礙服務 |
+| **`BIND_ACCESSIBILITY_SERVICE`** (`HomeGuardService`) | 在 [HomeGuardService.java](launcher/src/tw/rock/sharphome/HomeGuardService.java) 中僅用於：(1) 攔截實體 `KEYCODE_HOME` 與開機／喚醒回首頁；(2) **僅在電子相框主動選擇 `SmartTube（最高點播）` 後的 28 秒限時視窗內**（`packageNames` 嚴格限定 Leanback、Sharp TV 與 SmartTube）確認上次登入帳戶、切換「音樂」分頁並點選公開觀看數最高的音樂卡片。平時手動使用完全不介入，絕不讀取其他 App 或密碼。 | `99_restore_sharp_tv.ps1` 只從冒號清單移除自身項目，保留其他無障礙服務 |
+| **`READ_EXTERNAL_STORAGE` 與 `WRITE_EXTERNAL_STORAGE`** | 僅在 [LocalMediaRepository.java](launcher/src/tw/rock/sharphome/LocalMediaRepository.java) 與 [LocalUploadServer.java](launcher/src/tw/rock/sharphome/LocalUploadServer.java) 中用於掃描 SD 卡／電視個人相片與音樂供離線電子相框輪播，以及寫入／刪除經 PIN 驗證之區網 QR 上傳檔案。 | 執行 `99_restore_sharp_tv.ps1` 預設解除安裝，加 `-KeepApp` 亦會自動 `pm revoke` 雙雙撤銷 |
 | **`BIND_NOTIFICATION_LISTENER_SERVICE`** (`MediaBridgeService`) | 僅用於向系統 `MediaSessionManager` 取得目前正在播放的媒體資訊（歌名、進度、控制按鈕），不讀取一般通知內容。 | `99_restore_sharp_tv.ps1` 只從冒號清單移除自身項目，保留原廠通知服務 |
 | **`KILL_BACKGROUND_PROCESSES`** | 僅在按下「⚡ 清理背景程式」或切換不同影音 App 時清理非核心背景 App，保護所有系統、Sharp 與 MediaTek 核心套件。 | 僅在使用者操作時觸發 |
 
@@ -200,8 +217,9 @@ Sharp Home 為了在免 Root 的 Android TV 6.0.1 上實現「實體 Home 鍵瞬
 
 ## 版本更新紀錄（摘要）
 
-完整 29 個版本號細項與真實時間戳（含 **2027-01-01 20:20 導入 Claude 原始碼審查（未實機驗證）** 之完整迭代歷程）請參閱 **[CHANGELOG.zh-TW.md](CHANGELOG.zh-TW.md)**（[English](CHANGELOG.md)）：
+完整版本號細項與真實時間戳（含 **2027-01-01 20:20 導入 Claude 原始碼審查（未實機驗證）** 之完整迭代歷程）請參閱 **[CHANGELOG.zh-TW.md](CHANGELOG.zh-TW.md)**（[English](CHANGELOG.md)）：
 
+- **v1.9.0（2027-01-02 01:48）**：新增 **本機 SD 卡／電視個人相片輪播與原生離線 MP3/FLAC 播放**（`LocalMediaRepository` ＋ `MediaExtractor`/`OMX.google.*`/`AudioTrack` PCM 引擎，避開 MT5890 `DSPMP3` 無聲問題，實測 0.67 秒起播／2% CPU）、**隨開即用離線 QR Code ＋ PIN 保護區網 HTTP 手機上傳**（`QrCodeGenerator` ＋ `LocalUploadServer`）、**8 格智慧動態程式列**（前 5 格依使用次數自動前推＋固定 `所有應用程式`、`Sharp 設定`、`清理背景程式`）、**電子相框相片與音樂來源選單**（`混播`／`內建`／`Spotify 熱門榜`／`SmartTube 最高點播`／`關閉`，以公開網路點播數挑選熱門曲目）、`READ/WRITE_EXTERNAL_STORAGE` 授權與 `-KeepApp` 撤銷，全套測試擴充至 71 項 PowerShell/E2E + 77 項 Java = 148 項全過。
 - **v1.8.1（2027-01-01 23:40）**：補齊 `.gitignore` 忽略備份檔、腳本執行前裝置型號／API 23 防呆（支援 `-Force`）、還原備份 JSON 嚴格白名單防命令注入、`build_and_install.ps1` 全流程工具退出碼檢查、`99 -KeepApp` 完整撤權＋停止 App 並讓 `BootReceiver` 於無障礙服務移除後自動靜默不啟動、媒體封面 3 MB＋`inJustDecodeBounds` 降採樣防 OOM、電子相框單一亮度控制（消除雙重變暗）、前端設定全欄位型別範圍驗證與 All Apps 4×4 自動分頁（71 項 PowerShell/E2E + 56 項 Java = 127 項全過）。
 - **v1.8.0（2027-01-01 22:55）**：Sharp 設定選單新增 **語系切換（預設英文、可選繁體中文）** 與 **地區設定（預設系統時區內定位置＋遙控器 QWERTY 螢幕鍵盤輸入英文城市名）**；套用安全強化（`escapeHtml()` 防 DOM XSS、全域禁明文 HTTP、HTTPS-only、`setAllowFileAccess(false)`、2 MB / 10 MB 下載上限），修復 Windows `d8` 命令列上限，並納入 `v1.7.1` 之後補上的 Mock ADB 測試與雙語文件。
 - **v1.7.1（2027-01-01 21:07｜回應 Claude `20:58` 第二輪原始碼審查）**：修復 Android 6 `adb shell` 不回傳遠端退出碼盲區（`__ADB_RC=$?`）、`build_and_install.ps1` 改於安裝啟動前先備份、新增已修改備份偵測與 `-UseStockDefaults`、無備份 fallback 補齊 `screen_off_timeout`、定位／`appops` 讀回比對驗證與權限透明說明。*（註：Mock ADB 整合測試與英文優先 README 係於 `v1.7.1` tag 之後提交至 `main`，並隨 `v1.8.0` 正式發佈。）*

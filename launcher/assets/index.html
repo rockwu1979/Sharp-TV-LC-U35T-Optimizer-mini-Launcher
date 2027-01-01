@@ -200,14 +200,14 @@
   /* Minimalist App Dock - ZERO transform/transition to eliminate Mali GPU ghosting */
   .dock-wrap { display: flex; flex-direction: column; align-items: center; gap: 5px; }
   .dock {
-    display: flex; align-items: center; justify-content: center; gap: 9px;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
     background: rgba(8, 14, 26, 0.72);
     border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 15px;
-    padding: 7px 12px;
+    padding: 7px 10px;
   }
   .app-btn {
-    width: 108px; height: 56px;
+    width: 98px; height: 56px;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.08);
     border: 2.5px solid transparent;
@@ -222,7 +222,10 @@
     width: 28px; height: 28px; border-radius: 7px;
     display: flex; align-items: center; justify-content: center;
   }
-  .app-label { font-size: 11px; font-weight: 600; color: #f8fafc; letter-spacing: 0.2px; }
+  .app-label {
+    font-size: 10.5px; font-weight: 600; color: #f8fafc; letter-spacing: 0.2px;
+    max-width: 88px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
   .footer-bar {
     width: 100%;
     display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
@@ -295,37 +298,71 @@
 
   /* Sharp Home Settings Modal (Muted Dark Palette, zero ghosting) */
   .settings-box {
-    width: 640px;
+    width: 656px;
     background: #0b1322; border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 16px; padding: 13px 18px;
-    display: flex; flex-direction: column; gap: 7px;
+    border-radius: 16px; padding: 9px 15px;
+    display: flex; flex-direction: column; gap: 4px;
   }
-  .settings-list { display: flex; flex-direction: column; gap: 4px; }
+  .settings-list { display: flex; flex-direction: column; gap: 2.5px; }
   .set-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
     background: rgba(255, 255, 255, 0.05);
     border: 2px solid transparent;
-    border-radius: 9px;
-    padding: 6px 11px;
+    border-radius: 8px;
+    padding: 3.5px 10px;
   }
   .set-row.focused {
     border-color: #ffffff;
     background: rgba(255, 255, 255, 0.16);
   }
-  .set-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .set-title { font-size: 12px; font-weight: 600; color: #f1f5f9; }
-  .set-desc { font-size: 9.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .set-label { display: flex; flex-direction: column; gap: 0.5px; min-width: 0; }
+  .set-title { font-size: 11px; font-weight: 600; color: #f1f5f9; }
+  .set-desc { font-size: 8.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .set-val {
     display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
-    font-size: 11.5px; font-weight: 700; color: #e2e8f0;
+    font-size: 10.5px; font-weight: 700; color: #e2e8f0;
     background: rgba(5, 8, 15, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 8px; padding: 4px 10px; min-width: 158px; justify-content: space-between;
+    border-radius: 7px; padding: 2.5px 9px; min-width: 172px; justify-content: space-between;
   }
-  .set-arrow { color: #93c5fd; font-size: 10px; }
+  .set-arrow { color: #93c5fd; font-size: 9.5px; }
   .set-action-val {
-    font-size: 11px; font-weight: 600; color: #93c5fd; flex-shrink: 0;
-    padding: 4px 10px; border-radius: 8px; background: rgba(59, 130, 246, 0.18);
+    font-size: 10px; font-weight: 600; color: #93c5fd; flex-shrink: 0;
+    padding: 2.5px 9px; border-radius: 7px; background: rgba(59, 130, 246, 0.18);
+  }
+
+  /* QR Code LAN Upload Modal */
+  .qr-box {
+    width: 680px;
+    background: #0b1322; border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 16px; padding: 16px 20px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .qr-body { display: flex; align-items: center; gap: 20px; }
+  .qr-frame {
+    width: 224px; height: 224px; flex-shrink: 0;
+    background: #ffffff; border-radius: 14px; padding: 6px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .qr-frame svg { width: 100%; height: 100%; display: block; }
+  .qr-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+  .qr-step { font-size: 12px; color: #cbd5e1; line-height: 1.45; }
+  .qr-kv {
+    background: rgba(5, 8, 15, 0.65); border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px; padding: 8px 12px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .qr-kv-label { font-size: 9.5px; color: #94a3b8; }
+  .qr-url { font-size: 13.5px; font-weight: 700; color: #f8fafc; font-family: monospace; word-break: break-all; }
+  .qr-pin-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 2px; }
+  .qr-pin { font-size: 20px; font-weight: 800; letter-spacing: 3px; color: #38bdf8; font-family: monospace; }
+  .qr-storage { font-size: 11px; color: #6ee7b7; font-weight: 600; }
+  .qr-counts { font-size: 11.5px; color: #e2e8f0; font-weight: 600; }
+  .qr-live {
+    font-size: 11px; color: #93c5fd;
+    background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(147, 197, 253, 0.25);
+    border-radius: 8px; padding: 7px 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
 
   /* On-Screen English City Keyboard Modal (D-pad friendly, zero ghosting) */
@@ -434,7 +471,7 @@
       <div class="footer-bar">
         <span class="footer-left" id="hintLeft">◀ ▶ Select　● Open　▲ Weather　▼ Wallpaper</span>
         <span class="footer-center" id="sceneTag">🌏 Loading random wallpaper…</span>
-        <span class="ver-text" id="verBar">Sharp Home v1.8.1 (2027-01-01)</span>
+        <span class="ver-text" id="verBar">Sharp Home v1.9.0 (2027-01-02)</span>
       </div>
     </div>
   </div>
@@ -475,12 +512,36 @@
   </div>
 </div>
 
+<!-- QR Code LAN Upload Modal -->
+<div class="modal-backdrop" id="qrUploadModal">
+  <div class="qr-box">
+    <div class="modal-title" id="qrModalTitle">Upload Photos &amp; MP3 via QR Code <span>Back / OK Close &amp; Stop Server</span></div>
+    <div class="qr-body">
+      <div class="qr-frame" id="qrSvgHost"></div>
+      <div class="qr-info">
+        <div class="qr-step" id="qrStepText"></div>
+        <div class="qr-kv">
+          <div class="qr-kv-label" id="qrUrlLabel">LAN Upload Address</div>
+          <div class="qr-url" id="qrUrlText">--</div>
+          <div class="qr-pin-row">
+            <span class="qr-pin" id="qrPinText">PIN ------</span>
+            <span class="qr-storage" id="qrStorageText">--</span>
+          </div>
+        </div>
+        <div class="qr-counts" id="qrCountsText">--</div>
+        <div class="qr-live" id="qrLiveStatus">--</div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 (function() {
   var CACHE_KEY_PREFIX = 'sharphome_weather_v3_';
   var SETTINGS_KEY = 'sharp_home_settings_v1';
+  var DOCK_USAGE_KEY = 'sharp_home_dock_usage_v1';
 
   var I18N = {
     en: {
@@ -503,10 +564,10 @@
       citySaved: function(name) { return '📍 Weather location set to ' + name; },
       citySystemRestored: function(name) { return '📍 Using system default location: ' + name; },
       kbSpace: 'Space', kbDel: '⌫ Del', kbClear: 'Clear', kbSystem: 'Use System', kbSave: 'Search & Save',
-      dock: { tv: 'TV / Input', allapps: 'All Apps', settings: 'Sharp Settings', cleanbg: 'Clean RAM' },
+      dock: { upload: 'QR Upload', frame: 'Photo Frame', tv: 'TV / Input', allapps: 'All Apps', settings: 'Sharp Settings', cleanbg: 'Clean RAM' },
       media: {
-        defaultApp: 'Media', playing: 'Playing', paused: 'Paused', bgPlaying: 'Playing in background',
-        prev: '⏮ Prev', play: '▶ Play', pause: '⏸ Pause', next: '⏭ Next', full: '↗ Full'
+        defaultApp: 'Media', localApp: 'Local MP3', playing: 'Playing', paused: 'Paused', bgPlaying: 'Playing in background',
+        prev: '⏮ Prev', play: '▶ Play', pause: '⏸ Pause', next: '⏭ Next', full: '↗ Full', stop: '⏹ Stop'
       },
       hintNormal: '◀ ▶ Select　● Open　▲ Weather　▼ Wallpaper',
       hintMedia: '◀ ▶ Select　● Open　▲ Media Card　▼ Wallpaper',
@@ -525,19 +586,36 @@
       },
       powerOffWarn: function(sec) { return '🌙 Auto power-off in ' + sec + 's (Press any key to cancel)'; },
       fetchingBg: function(icon, label) { return icon + ' Fetching "' + label + '"…'; },
-      srcRandom: ' (Random)', srcFallback: ' (Backup)', srcOffline: '🖼️ Cached Landscape (Offline)',
+      fetchingLocal: '📷 Loading local photo from SD / TV…',
+      srcRandom: ' (Random)', srcFallback: ' (Backup)', srcLocal: ' (Local Photo)', srcOffline: '🖼️ Cached Landscape (Offline)',
       srcStatic: '🌙 Offline Static Background', previewTag: ' · Preview',
       previewToast: function(icon, name) { return icon + ' Preview: ' + name + ' (▼ Next · 0 Auto)'; },
       autoToast: function(icon, name) { return '✨ Auto context restored (' + icon + ' ' + name + ')'; },
+      photoMode: { mixed: 'Mixed (Default)', local: 'Local (SD/TV)', online: 'Online' },
+      musicMode: { mixed: 'Mixed (Default)', local: 'Local MP3', spotify: 'Spotify (Top 50)', smarttube: 'SmartTube (Top Views)', off: 'Off' },
       setLang: { title: 'Language / 語系', desc: 'Switch launcher UI between English and Traditional Chinese' },
       setLoc: { title: 'Weather Location', desc: 'Default uses system timezone; press OK to type an English city name' },
       setFrameMin: { title: 'Auto Photo Frame Delay', desc: 'Hide dock and dim screen automatically after idle timeout' },
       setOffMin: { title: 'Auto Power-Off (Standby)', desc: 'Stop playback and enter hardware standby after continuous inactivity' },
       setBright: { title: 'Photo Frame Brightness', desc: 'Screen brightness level while in Photo Frame mode' },
       setInterval: { title: 'Photo Frame Slideshow Interval', desc: 'How often wallpapers rotate during Photo Frame mode' },
-      setSpotify: { title: 'Auto-Play Spotify in Photo Frame', desc: 'Launch relaxing Spotify playlist if no audio is playing' },
+      setPhotoSrc: { title: 'Photo Frame Photos', desc: function(n) { return 'Mix personal SD/TV photos & online scenes (' + n + ' local found)'; } },
+      setMusicSrc: { title: 'Photo Frame Music', desc: function(n) { return 'Local MP3, Spotify Global Top 50, or SmartTube Top-Viewed Music (' + n + ' local)'; } },
+      setUploadQr: { title: 'Upload Photos / MP3 via QR Code', desc: 'Start temporary LAN HTTP server to send files from your phone', btn: 'Show QR' },
       setPreview: { title: 'Preview Photo Frame Now', desc: 'Apply current brightness and interval immediately', btn: 'Preview Now' },
       setTv: { title: 'Open Android TV Settings', desc: 'Launch Sharp Android TV system settings', btn: 'Open ↗' },
+      qrTitle: 'Upload Photos & MP3 via QR Code',
+      qrHint: 'Back / OK Close & Stop Server',
+      qrStep: 'Scan the QR code with your phone on the same Wi-Fi/LAN to upload JPG/PNG photos and MP3 tracks directly to this TV.',
+      qrUrlLabel: 'Or open this address in any browser & enter PIN:',
+      qrSd: function(mb) { return 'SD Card · ' + mb + ' MB free'; },
+      qrInternal: function(mb) { return 'TV Storage · ' + mb + ' MB free'; },
+      qrCounts: function(p, t) { return '📷 ' + p + ' photos   ·   🎵 ' + t + ' MP3 tracks'; },
+      qrWaiting: '⏳ Server active (stops automatically when you close this window)',
+      qrUploaded: function(name) { return '✅ Received: ' + name; },
+      qrDeleted: function(name) { return '🗑️ Deleted: ' + name; },
+      qrNoNet: '❌ No LAN/Wi-Fi IP detected on TV. Check network connection.',
+      qrErr: '❌ Failed to start local upload server.',
       wmo: {
         clearDay: 'Clear Sky', clearNight: 'Clear Night', mainlyClear: 'Mainly Clear',
         partly: 'Partly Cloudy', overcast: 'Overcast', fog: 'Foggy', drizzle: 'Drizzle',
@@ -564,10 +642,10 @@
       citySaved: function(name) { return '📍 天氣地區已設為：' + name; },
       citySystemRestored: function(name) { return '📍 已恢復系統內定位置：' + name; },
       kbSpace: '空白', kbDel: '⌫ 刪除', kbClear: '清除', kbSystem: '用系統內定', kbSave: '搜尋並儲存',
-      dock: { tv: '電視 / 訊號源', allapps: '所有應用程式', settings: 'Sharp 設定', cleanbg: '清理背景程式' },
+      dock: { upload: '掃碼上傳', frame: '電子相框', tv: '電視 / 訊號源', allapps: '所有應用程式', settings: 'Sharp 設定', cleanbg: '清理背景程式' },
       media: {
-        defaultApp: '媒體', playing: '播放中', paused: '已暫停', bgPlaying: '背景播放中',
-        prev: '⏮ 上一首', play: '▶ 播放', pause: '⏸ 暫停', next: '⏭ 下一首', full: '↗ 全螢幕'
+        defaultApp: '媒體', localApp: '本機 MP3', playing: '播放中', paused: '已暫停', bgPlaying: '背景播放中',
+        prev: '⏮ 上一首', play: '▶ 播放', pause: '⏸ 暫停', next: '⏭ 下一首', full: '↗ 全螢幕', stop: '⏹ 停止'
       },
       hintNormal: '◀ ▶ 選擇　● 開啟　▲ 更新天氣　▼ 隨機換背景',
       hintMedia: '◀ ▶ 選擇　● 開啟　▲ 控制音樂　▼ 隨機換背景',
@@ -586,19 +664,36 @@
       },
       powerOffWarn: function(sec) { return '🌙 即將於 ' + sec + ' 秒後自動關機（按任意鍵取消）'; },
       fetchingBg: function(icon, label) { return icon + ' 隨機抓取「' + label + '」中…'; },
-      srcRandom: '（隨機免費圖庫）', srcFallback: '（備援圖庫）', srcOffline: '🖼️ 本機快取風景（離線輪播）',
+      fetchingLocal: '📷 讀取 SD 卡 / 內建個人相片中…',
+      srcRandom: '（隨機免費圖庫）', srcFallback: '（備援圖庫）', srcLocal: '（本機相片）', srcOffline: '🖼️ 本機快取風景（離線輪播）',
       srcStatic: '🌙 離線靜態背景', previewTag: '・預覽',
       previewToast: function(icon, name) { return icon + ' 預覽：' + name + '（按 ▼ 換圖・按 0 恢復自動）'; },
       autoToast: function(icon, name) { return '✨ 已恢復自動情境（目前：' + icon + ' ' + name + '）'; },
+      photoMode: { mixed: '混播（預設）', local: '內建（SD/電視）', online: '網路' },
+      musicMode: { mixed: '混播（預設）', local: '內建 MP3', spotify: 'Spotify（熱門榜）', smarttube: 'SmartTube（最高點播）', off: '關閉' },
       setLang: { title: '語系 / Language', desc: '即時切換英文或繁體中文介面（預設英文）' },
       setLoc: { title: '地區 / 天氣位置', desc: '預設依系統內定位置；按確定鍵可輸入英文城市名稱' },
       setFrameMin: { title: '自動進入電子相框時間', desc: '無操作達此時間後自動隱藏程式列並調暗畫面' },
       setOffMin: { title: '自動關機（省電待機）時間', desc: '在 Sharp Home 連續無操作達此時間後停止音樂並關閉螢幕' },
       setBright: { title: '電子相框畫面亮度', desc: '進入電子相框模式後的螢幕亮度百分比' },
-      setInterval: { title: '電子相框換圖間隔', desc: '電子相框模式下自動切換隨機風景圖的頻率' },
-      setSpotify: { title: '相框無音樂時自動播 Spotify', desc: '進入電子相框時若未播放音樂，自動啟動 Spotify 放鬆歌單' },
-      setPreview: { title: '立即預覽電子相框模式', desc: '套用目前亮度與間隔設定立刻進入電子相框', btn: '立即預覽' },
+      setInterval: { title: '電子相框換圖間隔', desc: '電子相框模式下自動切換相片或風景圖的頻率' },
+      setPhotoSrc: { title: '電子相框圖片來源', desc: function(n) { return '輪播 SD 卡 / 內建個人相片與網路圖庫（已偵測 ' + n + ' 張本機相片）'; } },
+      setMusicSrc: { title: '電子相框背景音樂', desc: function(n) { return '本機 MP3、Spotify 網路熱門榜或 SmartTube 最高觀看數音樂（已偵測 ' + n + ' 首）'; } },
+      setUploadQr: { title: '手機掃碼上傳相片 / MP3（QR Code）', desc: '暫時開啟區網 HTTP 傳輸，用手機掃碼直接上傳照片與音樂', btn: '顯示 QR Code' },
+      setPreview: { title: '立即預覽電子相框模式', desc: '套用目前亮度、相片與音樂來源立刻進入電子相框', btn: '立即預覽' },
       setTv: { title: '開啟電視系統設定', desc: '前往 Sharp Android TV 原廠系統設定頁面', btn: '開啟設定 ↗' },
+      qrTitle: '手機掃碼上傳相片與 MP3',
+      qrHint: '按返回或確定鍵關閉並立即停止傳輸服務',
+      qrStep: '請用同一區網 / Wi-Fi 的手機相機掃描左側 QR Code，即可直接上傳 JPG/PNG 相片與 MP3 音樂到電視（優先存至 SD 卡）。',
+      qrUrlLabel: '或使用電腦 / 手機瀏覽器開啟下方網址並輸入安全碼：',
+      qrSd: function(mb) { return 'SD 卡・可用 ' + mb + ' MB'; },
+      qrInternal: function(mb) { return '電視內建・可用 ' + mb + ' MB'; },
+      qrCounts: function(p, t) { return '📷 目前 ' + p + ' 張相片　・　🎵 ' + t + ' 首音樂'; },
+      qrWaiting: '⏳ 傳輸服務待命中（關閉本視窗或離開首頁即自動停止）',
+      qrUploaded: function(name) { return '✅ 已成功接收：' + name; },
+      qrDeleted: function(name) { return '🗑️ 已刪除：' + name; },
+      qrNoNet: '❌ 電視目前未取得區網 IP，請檢查有線網路或 Wi-Fi。',
+      qrErr: '❌ 無法啟動區網上傳服務。',
       wmo: {
         clearDay: '晴朗', clearNight: '晴朗微涼', mainlyClear: '大致晴朗',
         partly: '多雲時晴', overcast: '陰天多雲', fog: '起霧薄霧', drizzle: '毛毛細雨',
@@ -681,27 +776,40 @@
     }
   };
 
-  var DOCK_ITEMS = [
+  var BUILTIN_DYNAMIC_APPS = [
     {
-      id: 'smarttube', fixedLabel: 'SmartTube', bg: 'linear-gradient(135deg,#ef4444,#b91c1c)',
+      id: 'org.smarttube.stable', defaultRank: 0, fixedLabel: 'SmartTube',
+      bg: 'linear-gradient(135deg,#ef4444,#b91c1c)',
       svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>',
-      action: function() { launch('org.smarttube.stable'); }
+      action: function() { recordDockUsage('org.smarttube.stable', 'SmartTube'); launch('org.smarttube.stable'); }
     },
     {
-      id: 'netflix', fixedLabel: 'Netflix', bg: 'linear-gradient(135deg,#dc2626,#7f1d1d)',
-      svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M6 3h3.2l5.6 13.5V3H18v18h-3.1L9.2 7.4V21H6V3z"/></svg>',
-      action: function() { launch('com.netflix.ninja'); }
+      id: '__upload__', defaultRank: 1, i18nKey: 'upload',
+      bg: 'linear-gradient(135deg,#0ea5e9,#0369a1)',
+      svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>',
+      action: function() { recordDockUsage('__upload__', ''); openQrUploadModal(); }
     },
     {
-      id: 'spotify', fixedLabel: 'Spotify', bg: 'linear-gradient(135deg,#22c55e,#15803d)',
+      id: 'com.spotify.tv.android', defaultRank: 2, fixedLabel: 'Spotify',
+      bg: 'linear-gradient(135deg,#22c55e,#15803d)',
       svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 9.5c4.5-1.5 9.5-1.2 14 .8"/><path d="M6.5 13.5c3.8-1.1 7.8-.9 11.2.7"/><path d="M8 17.2c3-.8 6-.6 8.5.6"/></svg>',
-      action: function() { launch('com.spotify.tv.android'); }
+      action: function() { recordDockUsage('com.spotify.tv.android', 'Spotify'); launch('com.spotify.tv.android'); }
     },
     {
-      id: 'tv', i18nKey: 'tv', bg: 'linear-gradient(135deg,#0284c7,#1d4ed8)',
+      id: 'jp.co.sharp.av.android.smartcentral', defaultRank: 3, i18nKey: 'tv',
+      bg: 'linear-gradient(135deg,#0284c7,#1d4ed8)',
       svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>',
-      action: function() { launch('jp.co.sharp.av.android.smartcentral'); }
+      action: function() { recordDockUsage('jp.co.sharp.av.android.smartcentral', ''); launch('jp.co.sharp.av.android.smartcentral'); }
     },
+    {
+      id: '__frame__', defaultRank: 4, i18nKey: 'frame',
+      bg: 'linear-gradient(135deg,#d97706,#92400e)',
+      svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>',
+      action: function() { recordDockUsage('__frame__', ''); enterPhotoFrame(); }
+    }
+  ];
+
+  var FIXED_TAIL_DOCK = [
     {
       id: 'allapps', i18nKey: 'allapps', bg: 'linear-gradient(135deg,#6366f1,#4338ca)',
       svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
@@ -719,7 +827,117 @@
     }
   ];
 
-  // Defaults: English UI + System Default Location
+  var DYNAMIC_APP_COLORS = [
+    'linear-gradient(135deg,#f59e0b,#b45309)',
+    'linear-gradient(135deg,#8b5cf6,#5b21b6)',
+    'linear-gradient(135deg,#ec4899,#9d174d)',
+    'linear-gradient(135deg,#14b8a6,#0f766e)',
+    'linear-gradient(135deg,#3b82f6,#1d4ed8)',
+    'linear-gradient(135deg,#f97316,#c2410c)'
+  ];
+
+  var dockUsage = {}; // { [id]: { count: number, lastUsed: number, label: string } }
+  var DOCK_ITEMS = [];
+
+  function loadDockUsage() {
+    dockUsage = {};
+    try {
+      var raw = localStorage.getItem(DOCK_USAGE_KEY);
+      if (!raw) return;
+      var obj = JSON.parse(raw);
+      if (!obj || typeof obj !== 'object') return;
+      var keys = Object.keys(obj);
+      for (var i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        var v = obj[k];
+        if (typeof k === 'string' && k.length > 0 && k.length <= 128 && v && typeof v === 'object') {
+          var cnt = (typeof v.count === 'number' && isFinite(v.count) && v.count > 0) ? Math.floor(v.count) : 0;
+          var ts = (typeof v.lastUsed === 'number' && isFinite(v.lastUsed) && v.lastUsed > 0) ? v.lastUsed : 0;
+          var lbl = (typeof v.label === 'string' && v.label.length <= 64) ? v.label : '';
+          if (cnt > 0) dockUsage[k] = { count: cnt, lastUsed: ts, label: lbl };
+        }
+      }
+    } catch (e) {}
+  }
+
+  function saveDockUsage() {
+    try { localStorage.setItem(DOCK_USAGE_KEY, JSON.stringify(dockUsage)); } catch (e) {}
+  }
+
+  function makeDynamicThirdPartyDockItem(pkg, label) {
+    var display = label || pkg;
+    var isNetflix = (pkg === 'com.netflix.ninja');
+    var bg;
+    var svg;
+    if (isNetflix) {
+      bg = 'linear-gradient(135deg,#dc2626,#7f1d1d)';
+      svg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M6 3h3.2l5.6 13.5V3H18v18h-3.1L9.2 7.4V21H6V3z"/></svg>';
+    } else {
+      var h = 0;
+      for (var i = 0; i < pkg.length; i++) h = ((h * 31) + pkg.charCodeAt(i)) & 0x7fffffff;
+      bg = DYNAMIC_APP_COLORS[h % DYNAMIC_APP_COLORS.length];
+      var initial = escapeHtml(display.trim().charAt(0).toUpperCase() || '?');
+      svg = '<span style="color:#fff;font-size:14px;font-weight:800;line-height:1;">' + initial + '</span>';
+    }
+    return {
+      id: pkg,
+      fixedLabel: display,
+      bg: bg,
+      svg: svg,
+      action: function() { recordDockUsage(pkg, display); launch(pkg); }
+    };
+  }
+
+  function rebuildDockItems() {
+    var candidates = [];
+    var builtinMap = {};
+    for (var i = 0; i < BUILTIN_DYNAMIC_APPS.length; i++) {
+      var b = BUILTIN_DYNAMIC_APPS[i];
+      builtinMap[b.id] = true;
+      var u = dockUsage[b.id] || { count: 0, lastUsed: 0 };
+      candidates.push({ item: b, count: u.count, lastUsed: u.lastUsed, defaultRank: b.defaultRank });
+    }
+    var extraKeys = Object.keys(dockUsage);
+    for (var j = 0; j < extraKeys.length; j++) {
+      var ek = extraKeys[j];
+      if (builtinMap[ek]) continue;
+      var eu = dockUsage[ek];
+      if (eu && eu.count > 0 && eu.label) {
+        candidates.push({
+          item: makeDynamicThirdPartyDockItem(ek, eu.label),
+          count: eu.count,
+          lastUsed: eu.lastUsed,
+          defaultRank: 1000 + j
+        });
+      }
+    }
+    candidates.sort(function(a, b) {
+      if (b.count !== a.count) return b.count - a.count;
+      if (b.lastUsed !== a.lastUsed) return b.lastUsed - a.lastUsed;
+      return a.defaultRank - b.defaultRank;
+    });
+    var topDynamic = [];
+    for (var k = 0; k < Math.min(5, candidates.length); k++) {
+      topDynamic.push(candidates[k].item);
+    }
+    DOCK_ITEMS = topDynamic.concat(FIXED_TAIL_DOCK);
+    if (focusIdx >= DOCK_ITEMS.length) focusIdx = 0;
+  }
+
+  function recordDockUsage(id, label) {
+    if (!id) return;
+    var cur = dockUsage[id] || { count: 0, lastUsed: 0, label: '' };
+    cur.count = (cur.count || 0) + 1;
+    cur.lastUsed = Date.now();
+    if (label) cur.label = label;
+    dockUsage[id] = cur;
+    saveDockUsage();
+    rebuildDockItems();
+    renderDock();
+    updateFocusVisuals();
+  }
+
+  // Defaults: English UI + System Default Location + Mixed local/online Photo Frame
   var userSettings = {
     lang: 'en',
     locationMode: 'system', // 'system' | 'custom'
@@ -732,7 +950,8 @@
     autoPowerOffMin: 30,
     frameBrightness: 20,
     frameIntervalSec: 30,
-    autoSpotify: true
+    photoSource: 'mixed', // 'mixed' | 'local' | 'online'
+    musicSource: 'mixed'  // 'mixed' | 'local' | 'online' | 'off'
   };
 
   var systemLocation = {
@@ -809,10 +1028,16 @@
       fmt: function(v) { return v < 60 ? L().secFull(v) : L().minFull(v / 60); }
     },
     {
-      key: 'autoSpotify', i18n: 'setSpotify',
-      options: [true, false],
-      fmt: function(v) { return v ? L().onLabel : L().offLabel; }
+      key: 'photoSource', i18n: 'setPhotoSrc', countType: 'photos',
+      options: ['mixed', 'local', 'online'],
+      fmt: function(v) { return L().photoMode[v] || L().photoMode.mixed; }
     },
+    {
+      key: 'musicSource', i18n: 'setMusicSrc', countType: 'tracks',
+      options: ['mixed', 'local', 'spotify', 'smarttube', 'off'],
+      fmt: function(v) { return L().musicMode[v] || L().musicMode.mixed; }
+    },
+    { action: 'uploadQr', i18n: 'setUploadQr' },
     { action: 'previewFrame', i18n: 'setPreview' },
     { action: 'tvSettings', i18n: 'setTv' }
   ];
@@ -853,7 +1078,17 @@
           if (typeof obj.frameIntervalSec === 'number' && [15, 30, 60, 180].indexOf(obj.frameIntervalSec) !== -1) {
             userSettings.frameIntervalSec = obj.frameIntervalSec;
           }
-          if (typeof obj.autoSpotify === 'boolean') userSettings.autoSpotify = obj.autoSpotify;
+          if (obj.photoSource === 'mixed' || obj.photoSource === 'local' || obj.photoSource === 'online') {
+            userSettings.photoSource = obj.photoSource;
+          }
+          if (obj.musicSource === 'mixed' || obj.musicSource === 'local'
+              || obj.musicSource === 'spotify' || obj.musicSource === 'smarttube' || obj.musicSource === 'off') {
+            userSettings.musicSource = obj.musicSource;
+          } else if (obj.musicSource === 'online') {
+            userSettings.musicSource = 'spotify';
+          } else if (obj.autoSpotify === false) {
+            userSettings.musicSource = 'off';
+          }
         }
       }
     } catch (e) {}
@@ -893,6 +1128,8 @@
   var cityKbRow = 0;
   var cityKbCol = 0;
   var citySearching = false;
+  var qrModalOpen = false;
+  var qrAutoCloseTimer = null;
 
   var clockTimer = null;
   var bgTimer = null;
@@ -912,9 +1149,12 @@
   var lastQueryIdx = -1;
   var bgReqToken = 0;
   var bgFallbackStage = 0;
+  var bgRequestMode = 'online'; // 'online' | 'local'
+  var localMediaCounts = { photos: 0, tracks: 0 };
+  var photoSlideTurn = 0;
   var manualSceneOverride = null;
   var SCENE_ORDER = [null, 'night', 'rain', 'sunrise', 'sunset', 'day'];
-  var appVersionName = '1.8.1';
+  var appVersionName = '1.9.0';
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -965,6 +1205,18 @@
     return 'day';
   }
 
+  function refreshLocalMediaCounts() {
+    if (window.TvBridge && TvBridge.getLocalMediaSummaryJson) {
+      try {
+        var s = JSON.parse(TvBridge.getLocalMediaSummaryJson());
+        if (s && typeof s.photos === 'number' && typeof s.tracks === 'number') {
+          localMediaCounts.photos = Math.max(0, s.photos);
+          localMediaCounts.tracks = Math.max(0, s.tracks);
+        }
+      } catch (e) {}
+    }
+  }
+
   function renderSceneTag() {
     var tag = document.getElementById('sceneTag');
     if (!lastBgInfo) return;
@@ -972,10 +1224,28 @@
       tag.textContent = L().srcOffline + (manualSceneOverride ? L().previewTag : '');
     } else if (lastBgInfo.srcType === 'static') {
       tag.textContent = L().srcStatic;
+    } else if (lastBgInfo.srcType === 'local') {
+      var localLbl = isZh() ? (lastBgInfo.zh || lastBgInfo.en || '') : (lastBgInfo.en || lastBgInfo.zh || '');
+      tag.textContent = (lastBgInfo.icon || '📷') + ' ' + localLbl + L().srcLocal;
     } else {
       var lbl = isZh() ? lastBgInfo.zh : lastBgInfo.en;
       var suffix = lastBgInfo.srcType === 'fallback' ? L().srcFallback : L().srcRandom;
       tag.textContent = lastBgInfo.icon + ' ' + lbl + suffix + (manualSceneOverride ? L().previewTag : '');
+    }
+  }
+
+  function loadLocalPhoto(manualToast) {
+    bgReqToken++;
+    var token = bgReqToken;
+    bgFallbackStage = 0;
+    bgRequestMode = 'local';
+    if (manualToast) {
+      showToast(L().fetchingLocal, 2200);
+    }
+    if (window.TvBridge && TvBridge.fetchLocalPhoto) {
+      TvBridge.fetchLocalPhoto(token);
+    } else {
+      window.onBgError(token);
     }
   }
 
@@ -992,6 +1262,7 @@
     bgReqToken++;
     var token = bgReqToken;
     bgFallbackStage = 0;
+    bgRequestMode = 'online';
 
     if (manualToast) {
       showToast(L().fetchingBg(sc.icon, isZh() ? picked.zh : picked.en), 2500);
@@ -1003,7 +1274,37 @@
     }
   }
 
+  function loadNextSlide(manualToast) {
+    if (manualSceneOverride && !isPhotoFrame) {
+      loadRandomBackground(detectSceneKey(), manualToast);
+      return;
+    }
+    var mode = userSettings.photoSource || 'mixed';
+    if (mode === 'local') {
+      loadLocalPhoto(manualToast);
+      return;
+    }
+    if (mode === 'online') {
+      loadRandomBackground(detectSceneKey(), manualToast);
+      return;
+    }
+    // Mixed (default): alternate personal SD/TV photos (even turns) with online scenic wallpapers (odd turns)
+    var useLocal = (localMediaCounts.photos > 0 && (photoSlideTurn % 2 === 0));
+    photoSlideTurn++;
+    if (useLocal) {
+      loadLocalPhoto(manualToast);
+    } else {
+      loadRandomBackground(detectSceneKey(), manualToast);
+    }
+  }
+
   function ensureSceneBackground(forceReload) {
+    if (userSettings.photoSource === 'local' && !manualSceneOverride) {
+      if (forceReload || !lastBgInfo || lastBgInfo.srcType !== 'local') {
+        loadLocalPhoto(false);
+      }
+      return;
+    }
     var targetScene = detectSceneKey();
     if (forceReload || targetScene !== activeSceneKey) {
       loadRandomBackground(targetScene, false);
@@ -1036,6 +1337,22 @@
 
   window.onBgError = function(token) {
     if (token !== bgReqToken) return;
+    if (bgRequestMode === 'local') {
+      if (userSettings.photoSource === 'mixed' && bgFallbackStage === 0) {
+        loadRandomBackground(detectSceneKey(), false);
+        return;
+      }
+      if (bgFallbackStage === 0) {
+        bgFallbackStage = 2;
+        if (window.TvBridge && TvBridge.loadOfflineCachedBackground) {
+          TvBridge.loadOfflineCachedBackground(token);
+          return;
+        }
+      }
+      lastBgInfo = { srcType: 'static' };
+      renderSceneTag();
+      return;
+    }
     if (bgFallbackStage === 0) {
       bgFallbackStage = 1;
       var sc = RANDOM_SCENES[activeSceneKey] || RANDOM_SCENES.night;
@@ -1046,8 +1363,15 @@
         return;
       }
     }
-    if (bgFallbackStage <= 1) {
+    if (bgFallbackStage <= 1 && userSettings.photoSource === 'mixed' && localMediaCounts.photos > 0) {
       bgFallbackStage = 2;
+      if (window.TvBridge && TvBridge.fetchLocalPhoto) {
+        TvBridge.fetchLocalPhoto(token);
+        return;
+      }
+    }
+    if (bgFallbackStage <= 2) {
+      bgFallbackStage = 3;
       if (window.TvBridge && TvBridge.loadOfflineCachedBackground) {
         TvBridge.loadOfflineCachedBackground(token);
         return;
@@ -1162,7 +1486,7 @@
 
   function resetPowerOffTimer() {
     clearPowerOffTimers();
-    if (!isForeground || isSleepMode || modalOpen || settingsOpen || cityModalOpen) return;
+    if (!isForeground || isSleepMode || modalOpen || settingsOpen || cityModalOpen || qrModalOpen) return;
     if (!userSettings.autoPowerOffMin || userSettings.autoPowerOffMin <= 0) return;
 
     var totalMs = userSettings.autoPowerOffMin * 60 * 1000;
@@ -1208,7 +1532,7 @@
 
   function resetIdleTimer() {
     if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-    if (!isForeground || isPhotoFrame || isSleepMode || modalOpen || settingsOpen || cityModalOpen) return;
+    if (!isForeground || isPhotoFrame || isSleepMode || modalOpen || settingsOpen || cityModalOpen || qrModalOpen) return;
     if (!userSettings.photoFrameMin || userSettings.photoFrameMin <= 0) return;
     idleTimer = setTimeout(function() {
       enterPhotoFrame();
@@ -1217,9 +1541,12 @@
 
   function enterPhotoFrame() {
     if (isPhotoFrame) return;
+    if (qrModalOpen) closeQrUploadModal();
     if (cityModalOpen) closeCityModal();
     if (modalOpen) closeAllApps();
     if (settingsOpen) closeSettingsModal();
+    refreshLocalMediaCounts();
+    photoSlideTurn = 0;
     isPhotoFrame = true;
     focusZone = 'dock';
     applyFrameDimmerStyle();
@@ -1227,9 +1554,15 @@
     updateHintText();
     updateFocusVisuals();
     if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    if (userSettings.photoSource === 'local'
+        || (userSettings.photoSource === 'mixed' && localMediaCounts.photos > 0)) {
+      loadNextSlide(false);
+    }
     restartBgTimer();
-    if (window.TvBridge && TvBridge.enterPhotoFrameMode) {
-      TvBridge.enterPhotoFrameMode(userSettings.frameBrightness, !!userSettings.autoSpotify);
+    if (window.TvBridge && TvBridge.enterPhotoFrameModeV2) {
+      TvBridge.enterPhotoFrameModeV2(userSettings.frameBrightness, userSettings.musicSource || 'mixed');
+    } else if (window.TvBridge && TvBridge.enterPhotoFrameMode) {
+      TvBridge.enterPhotoFrameMode(userSettings.frameBrightness, userSettings.musicSource !== 'off');
     }
   }
 
@@ -1249,12 +1582,14 @@
 
   function renderMediaLabels() {
     var m = L().media;
+    var isLocal = (mediaState && mediaState.pkg === 'local.audio');
     document.getElementById('mediaPrevBtn').textContent = m.prev;
     document.getElementById('mediaNextBtn').textContent = m.next;
-    document.getElementById('mediaFullBtn').textContent = m.full;
+    document.getElementById('mediaFullBtn').textContent = isLocal ? m.stop : m.full;
     if (mediaState && mediaState.active) {
+      var appLabel = isLocal ? m.localApp : (mediaState.appName || m.defaultApp);
       document.getElementById('mediaSource').textContent =
-        (mediaState.appName || m.defaultApp) + (isZh() ? '・' : ' · ') + (mediaState.playing ? m.playing : m.paused);
+        appLabel + (isZh() ? '・' : ' · ') + (mediaState.playing ? m.playing : m.paused);
       document.getElementById('mediaPlayBtn').textContent = mediaState.playing ? m.pause : m.play;
       var sub = mediaState.artist || '';
       if (mediaState.album && mediaState.album !== mediaState.artist) {
@@ -1278,8 +1613,9 @@
       }
       card.classList.add('active');
       updateHintText();
+      var isLocal = (mediaState.pkg === 'local.audio');
       var isTube = (mediaState.pkg && mediaState.pkg.indexOf('smarttube') !== -1);
-      var accent = isTube ? '#ef4444' : '#22c55e';
+      var accent = isLocal ? '#06b6d4' : (isTube ? '#ef4444' : '#22c55e');
       var dot = document.getElementById('mediaDot');
       if (mediaState.playing) {
         dot.classList.remove('paused');
@@ -1500,10 +1836,10 @@
     var html = '';
     for (var i = 0; i < DOCK_ITEMS.length; i++) {
       var it = DOCK_ITEMS[i];
-      var lbl = it.fixedLabel || L().dock[it.i18nKey];
+      var lbl = it.fixedLabel || L().dock[it.i18nKey] || '';
       html += '<div class="app-btn' + (i === focusIdx ? ' focused' : '') + '" data-i="' + i + '">'
         + '<div class="app-icon-box" style="background:' + it.bg + '">' + it.svg + '</div>'
-        + '<div class="app-label">' + lbl + '</div>'
+        + '<div class="app-label">' + escapeHtml(lbl) + '</div>'
         + '</div>';
     }
     dock.innerHTML = html;
@@ -1516,8 +1852,8 @@
     document.getElementById('cityModalTitle').innerHTML = L().cityTitle + ' <span>' + L().cityHint + '</span>';
     document.getElementById('cityInputPlaceholder').textContent = L().cityPlaceholder;
     document.getElementById('verBar').textContent = isZh()
-      ? ('Sharp Home v' + appVersionName + '（2027-01-01）')
-      : ('Sharp Home v' + appVersionName + ' (2027-01-01)');
+      ? ('Sharp Home v' + appVersionName + '（2027-01-02）')
+      : ('Sharp Home v' + appVersionName + ' (2027-01-02)');
     renderDock();
     updateClock();
     updateMem();
@@ -1537,6 +1873,7 @@
     settingsIdx = 0;
     if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
     clearPowerOffTimers();
+    refreshLocalMediaCounts();
     renderSettingsModal();
     document.getElementById('settingsModal').classList.add('open');
   }
@@ -1589,6 +1926,9 @@
     for (var i = 0; i < SETTINGS_SCHEMA.length; i++) {
       var it = SETTINGS_SCHEMA[i];
       var txt = L()[it.i18n];
+      var descStr = (typeof txt.desc === 'function')
+        ? txt.desc(it.countType === 'tracks' ? localMediaCounts.tracks : localMediaCounts.photos)
+        : txt.desc;
       var cls = 'set-row' + (i === settingsIdx ? ' focused' : '');
       var rightHtml = '';
       if (it.options || it.isLocation) {
@@ -1599,11 +1939,90 @@
       }
       html += '<div class="' + cls + '">'
         + '<div class="set-label"><div class="set-title">' + escapeHtml(txt.title) + '</div>'
-        + '<div class="set-desc">' + escapeHtml(txt.desc) + '</div></div>'
+        + '<div class="set-desc">' + escapeHtml(descStr) + '</div></div>'
         + rightHtml + '</div>';
     }
     list.innerHTML = html;
   }
+
+  function openQrUploadModal() {
+    if (!window.TvBridge || !TvBridge.startUploadServer) return;
+    try {
+      var res = JSON.parse(TvBridge.startUploadServer());
+      if (!res || !res.running) {
+        showToast(res && res.error === 'NO_NETWORK' ? L().qrNoNet : L().qrErr, 3200);
+        return;
+      }
+      qrModalOpen = true;
+      if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+      clearPowerOffTimers();
+      document.getElementById('qrModalTitle').innerHTML =
+        escapeHtml(L().qrTitle) + ' <span>' + escapeHtml(L().qrHint) + '</span>';
+      document.getElementById('qrStepText').textContent = L().qrStep;
+      document.getElementById('qrUrlLabel').textContent = L().qrUrlLabel;
+      document.getElementById('qrSvgHost').innerHTML = res.qrSvg || '';
+      document.getElementById('qrUrlText').textContent = res.baseUrl || res.url || '';
+      document.getElementById('qrPinText').textContent = 'PIN ' + (res.token || '------');
+      document.getElementById('qrStorageText').textContent =
+        res.storageType === 'sd' ? L().qrSd(res.freeMb) : L().qrInternal(res.freeMb);
+      localMediaCounts.photos = res.photos || 0;
+      localMediaCounts.tracks = res.tracks || 0;
+      document.getElementById('qrCountsText').textContent =
+        L().qrCounts(localMediaCounts.photos, localMediaCounts.tracks);
+      document.getElementById('qrLiveStatus').textContent = L().qrWaiting;
+      document.getElementById('qrUploadModal').classList.add('open');
+
+      if (qrAutoCloseTimer) clearTimeout(qrAutoCloseTimer);
+      qrAutoCloseTimer = setTimeout(function() {
+        closeQrUploadModal();
+      }, 15 * 60 * 1000);
+    } catch (e) {
+      showToast(L().qrErr, 3000);
+    }
+  }
+
+  function closeQrUploadModal() {
+    if (qrAutoCloseTimer) { clearTimeout(qrAutoCloseTimer); qrAutoCloseTimer = null; }
+    qrModalOpen = false;
+    document.getElementById('qrUploadModal').classList.remove('open');
+    document.getElementById('qrSvgHost').innerHTML = '';
+    if (window.TvBridge && TvBridge.stopUploadServer) {
+      TvBridge.stopUploadServer();
+    }
+    refreshLocalMediaCounts();
+    if (settingsOpen) {
+      renderSettingsModal();
+    } else {
+      resetIdleTimer();
+      resetPowerOffTimer();
+    }
+  }
+
+  window.onLocalMediaUploaded = function(action, filename, photoCount, trackCount) {
+    localMediaCounts.photos = Math.max(0, photoCount || 0);
+    localMediaCounts.tracks = Math.max(0, trackCount || 0);
+    var msg = (action === 'delete') ? L().qrDeleted(filename) : L().qrUploaded(filename);
+    if (qrModalOpen) {
+      document.getElementById('qrCountsText').textContent =
+        L().qrCounts(localMediaCounts.photos, localMediaCounts.tracks);
+      document.getElementById('qrLiveStatus').textContent = msg;
+      if (window.TvBridge && TvBridge.getUploadServerStatusJson) {
+        try {
+          var st = JSON.parse(TvBridge.getUploadServerStatusJson());
+          if (st && st.running) {
+            document.getElementById('qrStorageText').textContent =
+              st.storageType === 'sd' ? L().qrSd(st.freeMb) : L().qrInternal(st.freeMb);
+          }
+        } catch (e) {}
+      }
+      if (qrAutoCloseTimer) {
+        clearTimeout(qrAutoCloseTimer);
+        qrAutoCloseTimer = setTimeout(function() { closeQrUploadModal(); }, 15 * 60 * 1000);
+      }
+    }
+    if (settingsOpen) renderSettingsModal();
+    showToast(msg, 2800);
+  };
 
   function openCityModal() {
     cityModalOpen = true;
@@ -1789,6 +2208,13 @@
     resetIdleTimer();
     resetPowerOffTimer();
 
+    if (qrModalOpen) {
+      if (key === 'BACK' || key === 'OK' || key === 'MENU') {
+        closeQrUploadModal();
+      }
+      return;
+    }
+
     if (cityModalOpen) {
       handleCityKey(key);
       return;
@@ -1812,6 +2238,9 @@
           openCityModal();
         } else if (cur.options) {
           adjustSetting(1);
+        } else if (cur.action === 'uploadQr') {
+          recordDockUsage('__upload__', '');
+          openQrUploadModal();
         } else if (cur.action === 'previewFrame') {
           closeSettingsModal();
           enterPhotoFrame();
@@ -1834,7 +2263,10 @@
       else if (key === 'OK') {
         var target = modalApps[modalIdx];
         closeAllApps();
-        if (target) launch(target.pkg);
+        if (target) {
+          recordDockUsage(target.pkg, target.label);
+          launch(target.pkg);
+        }
         return;
       }
       renderModal();
@@ -1874,7 +2306,8 @@
         fetchWeather(true);
       }
     } else if (key === 'DOWN') {
-      loadRandomBackground(detectSceneKey(), true);
+      refreshLocalMediaCounts();
+      loadNextSlide(true);
     } else if (key === 'MENU') {
       cycleScenePreview();
     } else if (key === 'NUM0') { setScenePreview(null); }
@@ -1892,7 +2325,11 @@
     var frameMs = Math.max(10000, (userSettings.frameIntervalSec || 30) * 1000);
     var interval = isPhotoFrame ? frameMs : NORMAL_BG_MS;
     bgTimer = setInterval(function() {
-      loadRandomBackground(detectSceneKey(), false);
+      if (isPhotoFrame || userSettings.photoSource === 'local') {
+        loadNextSlide(false);
+      } else {
+        loadRandomBackground(detectSceneKey(), false);
+      }
     }, interval);
   }
 
@@ -1930,14 +2367,18 @@
 
   window.onHomePause = function() {
     isForeground = false;
+    if (qrModalOpen) closeQrUploadModal();
     stopTimers();
   };
 
   loadUserSettings();
+  loadDockUsage();
+  rebuildDockItems();
   loadSystemLocation();
+  refreshLocalMediaCounts();
   applyFrameDimmerStyle();
   if (window.TvBridge && TvBridge.getAppVersionName) {
-    appVersionName = TvBridge.getAppVersionName() || '1.8.1';
+    appVersionName = TvBridge.getAppVersionName() || '1.9.0';
   }
   applyLanguageUI();
   if (window.TvBridge && TvBridge.getNowPlayingJson) {

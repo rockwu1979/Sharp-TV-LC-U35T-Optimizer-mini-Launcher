@@ -17,20 +17,23 @@ import android.view.WindowManager;
  */
 public class PowerController {
     private static final String TAG = "SharpHome";
-    private static final String DEFAULT_SPOTIFY_PLAYLIST = "spotify:playlist:37i9dQZF1DX4WYpdgoIcn6:play";
+    // Spotify Top 50 Global (most-played tracks playlist)
+    private static final String DEFAULT_SPOTIFY_PLAYLIST = "spotify:playlist:37i9dQZEVXbMDoHDwVN2tF:play";
 
     private final Activity activity;
     private final Handler uiHandler;
     private final MediaSessionMonitor mediaMonitor;
+    private final LocalAudioPlayer localAudioPlayer;
 
     private volatile boolean inPhotoFrameMode = false;
     private volatile boolean returningToPhotoFrame = false;
     private volatile int lastFrameBrightnessPct = 20;
 
-    public PowerController(Activity activity, Handler uiHandler, MediaSessionMonitor mediaMonitor) {
+    public PowerController(Activity activity, Handler uiHandler, MediaSessionMonitor mediaMonitor, LocalAudioPlayer localAudioPlayer) {
         this.activity = activity;
         this.uiHandler = uiHandler;
         this.mediaMonitor = mediaMonitor;
+        this.localAudioPlayer = localAudioPlayer;
     }
 
     public void restoreSystemScreenTimeout() {
@@ -59,18 +62,66 @@ public class PowerController {
     }
 
     public void enterPhotoFrameMode(final int brightnessPct, final boolean autoPlaySpotify) {
+        enterPhotoFrameModeWithSource(brightnessPct, autoPlaySpotify ? "online" : "off");
+    }
+
+    /**
+     * Enters Photo Frame mode with configurable music source:
+     * - "mixed" (default): prefer offline local MP3 on SD/TV, fallback to Spotify Global Top 50
+     * - "local": offline local MP3 only
+     * - "spotify" (or legacy "online"): Spotify Global Top 50 (most-streamed online chart)
+     * - "smarttube": SmartTube Music topic -> highest public YouTube view-count track
+     * - "off": silent
+     */
+    public void enterPhotoFrameModeWithSource(final int brightnessPct, final String musicSourceMode) {
         inPhotoFrameMode = true;
         lastFrameBrightnessPct = brightnessPct;
         applyPhotoFrameWindowFlags(true, brightnessPct);
-        Log.i(TAG, "Entering Photo Frame mode (brightness=" + brightnessPct + "%, autoSpotify=" + autoPlaySpotify + ")");
+        String mode = (musicSourceMode != null) ? musicSourceMode : "mixed";
+        Log.i(TAG, "Entering Photo Frame mode (brightness=" + brightnessPct + "%, musicMode=" + mode + ")");
 
-        if (!autoPlaySpotify) {
+        if ("off".equals(mode)) {
             return;
         }
 
-        boolean musicPlayingNow = mediaMonitor.isAudioHardwareActive() || mediaMonitor.isPlayingNow();
+        boolean musicPlayingNow = (localAudioPlayer != null && localAudioPlayer.isPlaying())
+                || mediaMonitor.isAudioHardwareActive()
+                || mediaMonitor.isPlayingNow();
         if (musicPlayingNow) {
             Log.i(TAG, "Photo Frame: music already playing, keeping current audio.");
+            return;
+        }
+
+        if (("mixed".equals(mode) || "local".equals(mode)) && localAudioPlayer != null) {
+            if (localAudioPlayer.startIfAvailable()) {
+                Log.i(TAG, "Photo Frame: started local MP3 playback (offline, no app switch)");
+                return;
+            }
+            if ("local".equals(mode)) {
+                Log.i(TAG, "Photo Frame: musicMode=local and no local MP3 found; staying silent.");
+                return;
+            }
+        }
+
+        if ("smarttube".equals(mode)) {
+            if (localAudioPlayer != null) {
+                localAudioPlayer.stopAndRelease();
+            }
+            if (mediaMonitor.hasSmartTubeSession()) {
+                Log.i(TAG, "Photo Frame: trying seamless resume on existing SmartTube session");
+                mediaMonitor.resumeExistingSession();
+                uiHandler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!inPhotoFrameMode) return;
+                        if (!mediaMonitor.isAudioHardwareActive()) {
+                            launchSmartTubeMusicAndReturn();
+                        }
+                    }
+                }, 2500L);
+            } else {
+                launchSmartTubeMusicAndReturn();
+            }
             return;
         }
 
@@ -93,6 +144,7 @@ public class PowerController {
 
     public void exitPhotoFrameMode() {
         restoreSystemScreenTimeout();
+        HomeGuardService.disarmSmartTubeMusicWindow();
         if (!inPhotoFrameMode && !returningToPhotoFrame) return;
         inPhotoFrameMode = false;
         returningToPhotoFrame = false;
@@ -218,6 +270,60 @@ public class PowerController {
         } catch (Exception e) {
             returningToPhotoFrame = false;
             Log.w(TAG, "Auto-start Spotify failed", e);
+        }
+    }
+
+    private void launchSmartTubeMusicAndReturn() {
+        if (!inPhotoFrameMode) return;
+        Log.i(TAG, "Photo Frame: launching SmartTube (last logged-in account -> Music topic) & waiting for audio");
+        returningToPhotoFrame = true;
+        try {
+            HomeGuardService.armSmartTubeMusicWindow(28000L);
+            Intent launch = activity.getPackageManager().getLeanbackLaunchIntentForPackage("org.smarttube.stable");
+            if (launch == null) {
+                launch = activity.getPackageManager().getLaunchIntentForPackage("org.smarttube.stable");
+            }
+            if (launch == null) {
+                HomeGuardService.disarmSmartTubeMusicWindow();
+                returningToPhotoFrame = false;
+                Log.w(TAG, "SmartTube package not found");
+                return;
+            }
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            activity.startActivity(launch);
+
+            final long startMs = SystemClock.elapsedRealtime();
+            final Runnable pollReturn = new Runnable() {
+                @Override
+                public void run() {
+                    if (!returningToPhotoFrame) return;
+                    long elapsed = SystemClock.elapsedRealtime() - startMs;
+                    boolean playing = mediaMonitor.isAudioHardwareActive();
+                    if ((playing && elapsed >= 3500L) || elapsed >= 24000L) {
+                        HomeGuardService.disarmSmartTubeMusicWindow();
+                        Log.i(TAG, "Photo Frame SmartTube return check: playing=" + playing + " elapsed=" + elapsed + "ms");
+                        uiHandler.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                bringBackToPhotoFrame();
+                            }
+                        }, 1500L);
+                        uiHandler.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (returningToPhotoFrame) bringBackToPhotoFrame();
+                            }
+                        }, 3200L);
+                    } else {
+                        uiHandler.postDelayed(this, 1200L);
+                    }
+                }
+            };
+            uiHandler.postDelayed(pollReturn, 3000L);
+        } catch (Exception e) {
+            HomeGuardService.disarmSmartTubeMusicWindow();
+            returningToPhotoFrame = false;
+            Log.w(TAG, "Auto-start SmartTube Music failed", e);
         }
     }
 }

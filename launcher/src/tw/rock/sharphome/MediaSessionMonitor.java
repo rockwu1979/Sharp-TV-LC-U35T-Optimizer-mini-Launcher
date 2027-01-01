@@ -137,6 +137,11 @@ public class MediaSessionMonitor {
         return mc != null && mc.getPackageName() != null && mc.getPackageName().contains("spotify");
     }
 
+    public boolean hasSmartTubeSession() {
+        MediaController mc = activeMediaController;
+        return mc != null && mc.getPackageName() != null && mc.getPackageName().contains("smarttube");
+    }
+
     public void resumeExistingSession() {
         MediaController mc = activeMediaController;
         if (mc != null) {

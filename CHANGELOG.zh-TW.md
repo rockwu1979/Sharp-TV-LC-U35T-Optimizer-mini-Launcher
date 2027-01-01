@@ -2,7 +2,7 @@
 
 # 版本更新紀錄（Changelog）
 
-本文件完整記錄 **Sharp TV LC-U35T Optimizer & Sharp Home（`tw.rock.sharphome`）** 自初版 `v1.0.0` 至 `v1.7.1` 的每一個版本更新細項、真實時間戳（UTC+8 台灣時間）與 **外部 AI 原始碼審查（Claude，未實機驗證）** 歷程。
+本文件完整記錄 **Sharp TV LC-U35T Optimizer & Sharp Home（`tw.rock.sharphome`）** 自初版 `v1.0.0` 至 `v1.9.0` 的每一個版本更新細項、真實時間戳（UTC+8 台灣時間）與 **外部 AI 原始碼審查（Claude，未實機驗證）** 歷程。
 
 ## 開發與外部原始碼審查時間軸總覽（UTC+8）
 
@@ -21,6 +21,30 @@
 | `2027-01-01 22:55` | **`v1.8.0`** | Sharp 設定新增 **語系切換（預設英文＋繁體中文）** 與 **地區設定（系統內定＋遙控器 QWERTY 螢幕鍵盤輸入英文城市名）**；完成安全強化（`escapeHtml` 防 DOM XSS、全域禁明文 HTTP、HTTPS-only、`setAllowFileAccess(false)`、2 MB/10 MB 下載上限），透過 `classes.jar` 解決 `d8` 長度限制，並納入 `v1.7.1` 後補上的 Mock ADB 測試與雙語文件 |
 | **`2027-01-01 23:33`** | **🔍 外部靜態 Diff 審查 `v1.8.0`（未實機驗證）** | 逐檔核實 `v1.8.0` 宣稱之安全修復全部屬實無灌水；指出剩餘 10 項腳本層與 UI 細節（`.gitignore`、裝置型號防呆、備份 JSON 防注入、build 退出碼、`-KeepApp` 撤權、封面圖上限、亮度雙套、設定型別驗證、All Apps 分頁與 README 舊文案） |
 | `2027-01-01 23:40` | **`v1.8.1`** | 一次修補全部 10 項剩餘腳本安全、UI 與文件細節（71 項 PowerShell/E2E + 56 項 Java = 127 項全過），同步更新實機與 GitHub Release |
+| `2027-01-02 01:48` | **`v1.9.0`** | 新增本機 SD/電視個人相片輪播＋原生 `OMX.google.*`/`AudioTrack` 離線 MP3/FLAC 播放、隨開即用離線 QR 掃碼區網 HTTP 上傳、8 格智慧動態程式列、Spotify 熱門榜與 SmartTube 公開觀看數最高音樂模式，實機三模式效能驗證與 148 項測試全過 |
+
+---
+
+## [v1.9.0] — 2027-01-02 01:48（`versionCode=32`）
+
+### 本機 SD 卡／電視個人相片與原生離線 MP3/FLAC 引擎
+- **`LocalMediaRepository.java`**：自動掃描外接可攜式 SD/USB（`/storage/<UUID>/Pictures`、`DCIM`、`Music`、`MP3` 及外接 App 專屬媒體目錄）與內建儲存空間；內建不重複洗牌佇列，將個人相片轉存為 1080p `RGB_565` JPEG 快取並透過 `https://local.sharphome/` 安全提供（維持 `setAllowFileAccess(false)`）。
+- **`LocalAudioPlayer.java`**：因 Sharp LC-U35T（MediaTek MT5890）原生 `MediaPlayer`（`NuPlayer`）會優先選到無聲的 `OMX.MTK.AUDIO.DECODER.DSPMP3` 硬解而無音訊輸出，改寫為純原生 **`MediaExtractor` ＋ `MediaCodec`（強制優先 `OMX.google.*` 軟體解碼器）＋ `AudioTrack`** 16-bit PCM 播放引擎。實機驗證：**0.67 秒離線開播、CPU 僅 2%、可用 RAM 632 MB、零斷音**，並整合青藍色 `本機 MP3` 迷你播放卡（支援上一首／暫停／下一首／`⏹ 停止`）與 `AudioFocus`。
+
+### 隨開即用離線 QR Code ＋ PIN 保護區網 HTTP 上傳
+- **`QrCodeGenerator.java`**：零外部依賴之純 Java 離線 ISO/IEC 18004 QR Code 產生器（Byte mode、ECC Level M、Version 3-M `29×29` / Version 4-M `33×33`、8 組遮罩懲罰分自動挑選，輸出含 4-module 留白的銳利 SVG）。
+- **`LocalUploadServer.java`**：僅在開啟 QR 上傳彈窗時啟動區網 HTTP/1.1 伺服器（預設 `8765` 埠），關閉彈窗、`onPause`、`onDestroy` 或閒置 15 分鐘即刻停止並釋放埠號。每次開啟以 `SecureRandom` 產生 6 位數安全 PIN（常數時間比對）、檔名防目錄穿越（`SharpHomeLogic.sanitizeUploadFilename`）、副檔名白名單、8 KB 串流寫入（單檔上限 30 MB、保留 20 MB 緩衝）、優先寫入外接 SD 卡，實機手機掃碼成功上傳日文 MP3（11.7 MB）與無損 FLAC（20.7 MB）並支援線上刪除。
+
+### 8 格智慧動態程式列與公開網路點播熱門音樂
+- **8 格動態程式列**：移除預設 Netflix 槽位並擴充為 8 格——前 5 格依使用次數自動往前推送（預設 `SmartTube`、`掃碼上傳`、`Spotify`、`電視 / 訊號源`、`電子相框`，從「所有應用程式」開啟的其他 App 亦會自動晉升排序），後 3 格固定為 `所有應用程式` ＋ `Sharp 設定` ＋ `清理背景程式`。
+- **電子相框相片與音樂來源選單**：Sharp 設定新增 **相框圖片來源**（`混播（預設）`／`內建（SD/電視）`／`網路`）與 **相框背景音樂**（`混播（預設）`／`內建 MP3`／`Spotify（熱門榜）`／`SmartTube（最高點播）`／`關閉`），開啟設定時即時顯示偵測到的本機檔案數量。
+- **依公開網路點播次數挑選曲目**：
+  - **Spotify（熱門榜）**：無暫停中工作階段時自動播 **Spotify Global Top 50** 全球熱門榜（實機驗證：8.5 秒出聲返回相框、CPU 1%、可用 RAM 619 MB）。
+  - **SmartTube（最高點播）**：沿用上次登入帳戶（絕不硬寫任何個人帳號），於電子相框主動啟動後的 28 秒限時視窗內透過 `HomeGuardService` 切至「音樂」題材分頁，以 `SharpHomeLogic.parseViewCountFromText` 解析畫面上各卡片之 YouTube 公開觀看次數並自動點播最高觀看數曲目（實機驗證：自動挑中 1,693 萬次觀看熱門音樂、背景穩定播放零斷音、可用 RAM 491 MB）。
+
+### 權限可逆性與測試擴充
+- 於 `build_and_install.ps1` 與 `03_enable_sharp_home.ps1` 補齊 `READ_EXTERNAL_STORAGE` / `WRITE_EXTERNAL_STORAGE` 授權，並於 `99_restore_sharp_tv.ps1 -KeepApp` 同步撤銷（已納入 Mock ADB 端對端測試驗證）。
+- 全套自動化測試擴充至 **71 項 PowerShell / Mock ADB + 77 項 Java 單測 = 148 項全過**（新增本機媒體、上傳檔名清理、常數時間比對、QR V3/V4 規範結構與觀看數解析測試）。
 
 ---
 

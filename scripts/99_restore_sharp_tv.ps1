@@ -80,6 +80,20 @@ if (-not $KeepApp) {
             $failed++
         }
         try {
+            Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm revoke tw.rock.sharphome android.permission.READ_EXTERNAL_STORAGE" | Out-Null
+            Write-Host "  [OK] revoked READ_EXTERNAL_STORAGE"
+        } catch {
+            Write-Warning $_.Exception.Message
+            $failed++
+        }
+        try {
+            Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm revoke tw.rock.sharphome android.permission.WRITE_EXTERNAL_STORAGE" | Out-Null
+            Write-Host "  [OK] revoked WRITE_EXTERNAL_STORAGE"
+        } catch {
+            Write-Warning $_.Exception.Message
+            $failed++
+        }
+        try {
             Set-AppOpVerified -AdbPath $AdbPath -Dev $dev -Package "tw.rock.sharphome" -Op "WRITE_SETTINGS" -Mode "default"
         } catch {
             Write-Warning $_.Exception.Message

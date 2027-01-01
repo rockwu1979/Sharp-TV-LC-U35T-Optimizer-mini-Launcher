@@ -143,6 +143,154 @@ public final class SharpHomeLogic {
     }
 
     /**
+     * Checks whether a filename is a supported non-hidden local image for Photo Frame mode.
+     */
+    public static boolean isSupportedPhotoFilename(String name) {
+        if (name == null || name.isEmpty() || name.startsWith(".")) return false;
+        String low = name.toLowerCase(Locale.US);
+        return low.endsWith(".jpg") || low.endsWith(".jpeg") || low.endsWith(".png") || low.endsWith(".webp");
+    }
+
+    /**
+     * Checks whether a filename is a supported non-hidden local audio track for Photo Frame mode.
+     */
+    public static boolean isSupportedAudioFilename(String name) {
+        if (name == null || name.isEmpty() || name.startsWith(".")) return false;
+        String low = name.toLowerCase(Locale.US);
+        return low.endsWith(".mp3") || low.endsWith(".m4a") || low.endsWith(".flac")
+                || low.endsWith(".ogg") || low.endsWith(".wav");
+    }
+
+    /**
+     * Strips the trailing file extension for cleaner track/photo display labels.
+     */
+    public static String stripFileExtension(String name) {
+        if (name == null) return "";
+        String t = name.trim();
+        int dot = t.lastIndexOf('.');
+        if (dot > 0) {
+            return t.substring(0, dot).trim();
+        }
+        return t;
+    }
+
+    /**
+     * Decides whether the next Photo Frame slide should pick a local personal photo
+     * under sourceMode ("mixed" | "local" | "online").
+     */
+    public static boolean shouldPickLocalPhoto(String sourceMode, boolean hasLocalPhotos, int turnIndex) {
+        if (!hasLocalPhotos) return false;
+        if ("local".equals(sourceMode)) return true;
+        if ("online".equals(sourceMode)) return false;
+        // Default "mixed": alternate local personal photos and online scenic wallpapers
+        return (Math.abs(turnIndex) % 2) == 0;
+    }
+
+    /**
+     * Sanitizes a user-uploaded filename from the LAN QR uploader:
+     * strips directory paths, traversal tokens, control characters, and leading dots,
+     * preserves CJK/Unicode display names, and caps length at 120 chars.
+     */
+    public static String sanitizeUploadFilename(String rawName) {
+        if (rawName == null) return "";
+        String name = rawName.trim();
+        int slash = Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\'));
+        if (slash >= 0) {
+            name = name.substring(slash + 1);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if (c < 0x20 || c == 0x7F) continue;
+            if (c == '/' || c == '\\' || c == ':' || c == '*' || c == '?'
+                    || c == '"' || c == '<' || c == '>' || c == '|') {
+                sb.append('_');
+            } else {
+                sb.append(c);
+            }
+        }
+        String cleaned = sb.toString().trim();
+        while (cleaned.startsWith(".")) {
+            cleaned = cleaned.substring(1).trim();
+        }
+        if (cleaned.isEmpty() || ".".equals(cleaned) || "..".equals(cleaned)) {
+            return "";
+        }
+        if (cleaned.length() > 120) {
+            int dot = cleaned.lastIndexOf('.');
+            if (dot > 0 && cleaned.length() - dot <= 10) {
+                String ext = cleaned.substring(dot);
+                cleaned = cleaned.substring(0, 120 - ext.length()) + ext;
+            } else {
+                cleaned = cleaned.substring(0, 120);
+            }
+        }
+        return cleaned;
+    }
+
+    /**
+     * Constant-time string comparison for LAN upload session tokens.
+     */
+    public static boolean constantTimeEquals(String a, String b) {
+        if (a == null || b == null) return false;
+        int lenA = a.length();
+        int lenB = b.length();
+        int diff = lenA ^ lenB;
+        int min = Math.min(lenA, lenB);
+        for (int i = 0; i < min; i++) {
+            diff |= a.charAt(i) ^ b.charAt(i);
+        }
+        return diff == 0 && lenA > 0;
+    }
+
+    /**
+     * Parses YouTube / SmartTube localized view-count strings into a numeric count so Photo Frame
+     * SmartTube Music mode can prioritize the highest-viewed track visible on screen.
+     * Supports Traditional/Simplified Chinese ("27萬", "1.2億", "觀看次數：50萬次") and English
+     * ("1.5M views", "850K", "12,345 views"). Returns -1 if no view-count number is found.
+     */
+    public static long parseViewCountFromText(String text) {
+        if (text == null || text.isEmpty()) return -1L;
+        String s = text.replace(",", "").trim();
+        // Skip durations like "3:45" or "1:03:36" and relative dates like "2 天前" / "3 years ago"
+        if (s.matches("^\\d{1,2}:\\d{2}(:\\d{2})?$")) return -1L;
+
+        // Match number + unit (萬/万/億/亿/K/M/B) first
+        java.util.regex.Pattern unitPat = java.util.regex.Pattern.compile(
+                "(\\d+(?:\\.\\d+)?)\\s*(億|亿|萬|万|[KMBkmb])(?:\\b|次|觀看|观看|\\s|$)");
+        java.util.regex.Matcher m = unitPat.matcher(s);
+        long best = -1L;
+        while (m.find()) {
+            try {
+                double val = Double.parseDouble(m.group(1));
+                String u = m.group(2);
+                double mult = 1.0;
+                if ("億".equals(u) || "亿".equals(u)) mult = 100_000_000.0;
+                else if ("萬".equals(u) || "万".equals(u)) mult = 10_000.0;
+                else if ("B".equalsIgnoreCase(u)) mult = 1_000_000_000.0;
+                else if ("M".equalsIgnoreCase(u)) mult = 1_000_000.0;
+                else if ("K".equalsIgnoreCase(u)) mult = 1_000.0;
+                long parsed = Math.round(val * mult);
+                if (parsed > best) best = parsed;
+            } catch (NumberFormatException ignored) {}
+        }
+        if (best >= 0L) return best;
+
+        // Match explicit plain view counts like "觀看次數：9850次" or "9850 views"
+        java.util.regex.Pattern plainPat = java.util.regex.Pattern.compile(
+                "(?:觀看次數[:：\\s]*|观看次数[:：\\s]*)(\\d+)|(\\d+)\\s*(?:次觀看|次观看|views?\\b)",
+                java.util.regex.Pattern.CASE_INSENSITIVE);
+        java.util.regex.Matcher pm = plainPat.matcher(s);
+        if (pm.find()) {
+            String num = pm.group(1) != null ? pm.group(1) : pm.group(2);
+            try {
+                return Long.parseLong(num);
+            } catch (NumberFormatException ignored) {}
+        }
+        return -1L;
+    }
+
+    /**
      * Checks whether a colon-separated Android secure setting (e.g. enabled_accessibility_services)
      * contains the exact service component entry. Used by BootReceiver to stay inert after -KeepApp restore.
      */

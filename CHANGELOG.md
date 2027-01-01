@@ -2,7 +2,7 @@
 
 # Changelog
 
-Complete release history for **Sharp TV LC-U35T Optimizer & Sharp Home (`tw.rock.sharphome`)** from `v1.0.0` through `v1.7.1`, with UTC+8 timestamps and the **external AI static source-code review (Claude, not device-verified)** timeline.
+Complete release history for **Sharp TV LC-U35T Optimizer & Sharp Home (`tw.rock.sharphome`)** from `v1.0.0` through `v1.9.0`, with UTC+8 timestamps and the **external AI static source-code review (Claude, not device-verified)** timeline.
 
 ## Development & External Source-Review Timeline (UTC+8)
 
@@ -21,6 +21,30 @@ Complete release history for **Sharp TV LC-U35T Optimizer & Sharp Home (`tw.rock
 | `2027-01-01 22:55` | **`v1.8.0`** | Added Sharp Settings **Language selector** (English default + Traditional Chinese) & **Weather Location** (System timezone default + D-pad QWERTY keyboard for English city geocoding); applied security hardening (`escapeHtml` XSS defense, `usesCleartextTraffic="false"`, HTTPS-only, `setAllowFileAccess(false)`, 2 MB/10 MB caps), fixed `d8` command-line limit via `classes.jar`, and shipped post-`v1.7.1` Mock ADB tests & English-first docs |
 | **`2027-01-01 23:33`** | **🔍 External Static Diff Review of `v1.8.0` (Not Device-Verified)** | Confirmed all `v1.8.0` security & feature claims match source; flagged remaining script-layer & UX polish items (`.gitignore` backup entry, device model guard, backup JSON injection validation, build exit codes, `-KeepApp` revocation, album art bounds cap, Photo Frame double-dimming, full `localStorage` validation, All Apps pagination, and stale README copy) |
 | `2027-01-01 23:40` | **`v1.8.1`** | Resolved all 10 remaining script, security, UX & documentation items (71 PowerShell/E2E + 56 Java = 127 checks passing) and synced real TV + GitHub Release |
+| `2027-01-02 01:48` | **`v1.9.0`** | Added offline SD/TV Personal Photo Frame + native `OMX.google.*` / `AudioTrack` MP3/FLAC playback, on-demand offline QR Code LAN HTTP Uploader, 8-slot usage-ranked dynamic dock, public-popularity Spotify Top 50 & SmartTube Top-Viewed Music modes, and 148 passing checks (verified on real Sharp LC-U35T) |
+
+---
+
+## [v1.9.0] — 2027-01-02 01:48 (`versionCode=32`)
+
+### Offline Personal Photos & Native Local MP3/FLAC Engine
+- **`LocalMediaRepository.java`**: Scans mounted portable SD/USB drives (`/storage/<UUID>/Pictures`, `DCIM`, `Music`, `MP3`, app-specific external media dirs) and internal shared storage; maintains a shuffled non-repeating photo queue, normalizes personal photos to 1080p `RGB_565` JPEG inside app cache, and serves them safely over `https://local.sharphome/` without enabling `WebSettings.setAllowFileAccess(true)`.
+- **`LocalAudioPlayer.java`**: Replaced Android `MediaPlayer` (`NuPlayer`) — which picked MediaTek MT5890's silent `OMX.MTK.AUDIO.DECODER.DSPMP3` codec — with a pure native **`MediaExtractor` + `MediaCodec` (preferring `OMX.google.*` software decoders) + `AudioTrack`** 16-bit PCM engine. Verified on Sharp LC-U35T: **0.67 s offline startup, 2% CPU, 632 MB free RAM, 0 audio underruns**, integrated with a cyan `Local MP3` Mini Media Card (`⏮ Prev` / `⏸ Pause` / `⏭ Next` / `⏹ Stop`) and `AudioFocus`.
+
+### On-Demand Offline QR Code & PIN-Protected LAN HTTP Uploader
+- **`QrCodeGenerator.java`**: Zero-dependency offline ISO/IEC 18004 QR Code encoder (Byte mode, ECC Level M, Version 3-M `29×29` / Version 4-M `33×33`, 8-mask penalty evaluation, crisp inline SVG with 4-module quiet zone).
+- **`LocalUploadServer.java`**: Temporary LAN HTTP/1.1 server (port `8765`, auto-fallback `8766..8775`) started **only** when opening the QR Upload modal and stopped immediately on close, `onPause`, `onDestroy`, or 15-minute idle timeout. Enforces a fresh 6-digit `SecureRandom` PIN (`constantTimeEquals`), filename traversal sanitization (`SharpHomeLogic.sanitizeUploadFilename`), extension allowlist, 8 KB streaming writes (30 MB/file cap, 20 MB free-space reserve), portable SD card priority, live TV count refresh, and safe scoped file deletion.
+
+### Smart 8-Slot Dynamic Dock & Public-Popularity Online Music
+- **8-Slot Usage-Ranked Dock**: Replaced default Netflix slot with `QR Upload` and expanded the dock to 8 buttons: top 5 slots dynamically rank by launch frequency (`SmartTube`, `QR Upload`, `Spotify`, `TV / Input`, `Photo Frame`, plus any app launched from *All Apps*), while the last 3 slots stay fixed (`All Apps`, `Sharp Settings`, `Clean RAM`).
+- **Photo & Music Source Selectors**: Sharp Settings now provides **Photo Frame Photos** (`Mixed (Default)` / `Local (SD/TV)` / `Online`) and **Photo Frame Music** (`Mixed (Default)` / `Local MP3` / `Spotify (Top 50)` / `SmartTube (Top Views)` / `Off`) with live detected file counts.
+- **Public Online Popularity Selection**:
+  - **Spotify (Top 50)**: Uses Spotify Global Top 50 (`spotify:playlist:37i9dQZEVXbMDoHDwVN2tF:play`) when starting fresh (real TV verified: 8.5 s startup, 1% CPU, 619 MB free RAM).
+  - **SmartTube (Top Views)**: Reuses the last logged-in SmartTube account (zero hardcoded emails/credentials), navigates to the *Music* topic tab during a 28-second opt-in window in `HomeGuardService`, parses public YouTube view counts (`SharpHomeLogic.parseViewCountFromText`), and starts the highest-viewed music track in the background (real TV verified: auto-picked a 16.93M-view track, 0 underruns, 491 MB free RAM).
+
+### Permissions, Restore Parity & Tests
+- Added `READ_EXTERNAL_STORAGE` and `WRITE_EXTERNAL_STORAGE` grants to `build_and_install.ps1` and `03_enable_sharp_home.ps1`, plus matching `pm revoke` cleanup under `99_restore_sharp_tv.ps1 -KeepApp` (verified in Mock ADB E2E).
+- Expanded test suite to **71 PowerShell / Mock ADB E2E + 77 Java unit assertions = 148 passing checks** (adding local media, filename sanitization, constant-time token compare, QR V3/V4 invariants, and view-count parser tests).
 
 ---
 

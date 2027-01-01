@@ -1,3 +1,4 @@
+import tw.rock.sharphome.QrCodeGenerator;
 import tw.rock.sharphome.SharpHomeLogic;
 
 import java.util.Arrays;
@@ -120,6 +121,83 @@ public class SharpHomeLogicTest {
         check("isServiceEnabledInColonList multi-entry match", SharpHomeLogic.isServiceEnabledInColonList("com.other/.Svc:" + guardComp, guardComp));
         check("isServiceEnabledInColonList false when removed", !SharpHomeLogic.isServiceEnabledInColonList("com.other/.Svc", guardComp));
         check("isServiceEnabledInColonList false on null/empty", !SharpHomeLogic.isServiceEnabledInColonList(null, guardComp) && !SharpHomeLogic.isServiceEnabledInColonList("", guardComp));
+
+        // 12. Local SD/TV photo & audio helpers and mixed-mode picker (v1.9.0)
+        check("isSupportedPhotoFilename accepts jpg/jpeg/png/webp case-insensitive",
+                SharpHomeLogic.isSupportedPhotoFilename("IMG_001.JPG")
+                && SharpHomeLogic.isSupportedPhotoFilename("trip.jpeg")
+                && SharpHomeLogic.isSupportedPhotoFilename("cover.png")
+                && SharpHomeLogic.isSupportedPhotoFilename("pic.webp"));
+        check("isSupportedPhotoFilename rejects hidden/non-image",
+                !SharpHomeLogic.isSupportedPhotoFilename(".hidden.jpg")
+                && !SharpHomeLogic.isSupportedPhotoFilename("song.mp3")
+                && !SharpHomeLogic.isSupportedPhotoFilename(null));
+        check("isSupportedAudioFilename accepts mp3/m4a/aac/ogg/flac/wav",
+                SharpHomeLogic.isSupportedAudioFilename("01_Track.MP3")
+                && SharpHomeLogic.isSupportedAudioFilename("bgm.m4a")
+                && SharpHomeLogic.isSupportedAudioFilename("jazz.flac"));
+        check("isSupportedAudioFilename rejects hidden/non-audio",
+                !SharpHomeLogic.isSupportedAudioFilename("._mac.mp3")
+                && !SharpHomeLogic.isSupportedAudioFilename("photo.jpg")
+                && !SharpHomeLogic.isSupportedAudioFilename(""));
+        check("stripFileExtension removes last extension cleanly",
+                "Sunset Beach".equals(SharpHomeLogic.stripFileExtension("Sunset Beach.JPG"))
+                && "my.trip.photo".equals(SharpHomeLogic.stripFileExtension("my.trip.photo.jpeg")));
+        check("stripFileExtension handles no-dot & null",
+                "README".equals(SharpHomeLogic.stripFileExtension("README"))
+                && "".equals(SharpHomeLogic.stripFileExtension(null)));
+        check("shouldPickLocalPhoto local mode needs hasLocalPhotos",
+                SharpHomeLogic.shouldPickLocalPhoto("local", true, 1)
+                && !SharpHomeLogic.shouldPickLocalPhoto("local", false, 0));
+        check("shouldPickLocalPhoto online mode always false",
+                !SharpHomeLogic.shouldPickLocalPhoto("online", true, 0)
+                && !SharpHomeLogic.shouldPickLocalPhoto("online", true, 1));
+        check("shouldPickLocalPhoto mixed alternates even=local odd=online",
+                SharpHomeLogic.shouldPickLocalPhoto("mixed", true, 0)
+                && !SharpHomeLogic.shouldPickLocalPhoto("mixed", true, 1)
+                && SharpHomeLogic.shouldPickLocalPhoto("mixed", true, 2)
+                && !SharpHomeLogic.shouldPickLocalPhoto("mixed", false, 0));
+
+        // 13. LAN QR upload filename sanitization & constant-time token compare (v1.9.0)
+        check("sanitizeUploadFilename strips path traversal & keeps CJK",
+                "高雄夜景.jpg".equals(SharpHomeLogic.sanitizeUploadFilename("../../sdcard/高雄夜景.jpg")));
+        check("sanitizeUploadFilename strips leading dots & illegal chars",
+                "song_1.mp3".equals(SharpHomeLogic.sanitizeUploadFilename("...song:1.mp3")));
+        check("sanitizeUploadFilename rejects empty/dots",
+                "".equals(SharpHomeLogic.sanitizeUploadFilename("..")) && "".equals(SharpHomeLogic.sanitizeUploadFilename(null)));
+        check("constantTimeEquals matches equal non-empty tokens",
+                SharpHomeLogic.constantTimeEquals("482913", "482913")
+                && !SharpHomeLogic.constantTimeEquals("482913", "482914")
+                && !SharpHomeLogic.constantTimeEquals("", "")
+                && !SharpHomeLogic.constantTimeEquals("482913", null));
+
+        // 14. Offline ISO/IEC 18004 QR Code generator (Version 3-M & Version 4-M)
+        boolean[][] qr3 = QrCodeGenerator.encode("http://198.51.100.50:8765/?t=482913");
+        check("QR V3-M matrix size is 29x29", qr3.length == 29 && qr3[0].length == 29);
+        check("QR V3-M finder & alignment & dark module invariants",
+                qr3[0][0] && qr3[0][6] && qr3[3][3] && !qr3[1][1]
+                && qr3[0][28] && qr3[28][0]
+                && qr3[22][22] && !qr3[21][21] && qr3[20][20]
+                && qr3[21][8]);
+        boolean[][] qr4 = QrCodeGenerator.encode("http://198.51.100.250:8765/?t=123456&extra=version4test");
+        check("QR V4-M matrix size is 33x33", qr4.length == 33 && qr4[0].length == 33);
+        String svg = QrCodeGenerator.toSvg("http://198.51.100.50:8765/?t=482913");
+        check("QR SVG renders crisp viewBox 37x37 with quiet zone",
+                svg.contains("viewBox=\"0 0 37 37\"") && svg.contains("<path fill=\"#000000\""));
+
+        // 15. Public online view-count parser for SmartTube top-viewed Music selection (v1.9.0)
+        check("parseViewCountFromText handles Traditional Chinese 萬/億",
+                SharpHomeLogic.parseViewCountFromText("觀看次數：27萬次") == 270000L
+                && SharpHomeLogic.parseViewCountFromText("1.2億次觀看") == 120000000L);
+        check("parseViewCountFromText handles English K/M/plain views",
+                SharpHomeLogic.parseViewCountFromText("1.5M views") == 1500000L
+                && SharpHomeLogic.parseViewCountFromText("850K") == 850000L
+                && SharpHomeLogic.parseViewCountFromText("12,345 views") == 12345L);
+        check("parseViewCountFromText ignores durations and dates",
+                SharpHomeLogic.parseViewCountFromText("1:03:36") == -1L
+                && SharpHomeLogic.parseViewCountFromText("2 天前") == -1L);
+        check("parseViewCountFromText compares millions vs thousands accurately",
+                SharpHomeLogic.parseViewCountFromText("5200萬次觀看") > SharpHomeLogic.parseViewCountFromText("27萬次觀看"));
 
         System.out.println("Java unit tests summary: " + passed + " passed, " + failed + " failed.");
         if (failed > 0) {

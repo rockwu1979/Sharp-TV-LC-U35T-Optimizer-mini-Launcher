@@ -174,8 +174,9 @@ if ($javac -and $javaExe) {
     New-Item -ItemType Directory -Force -Path $tmpOut | Out-Null
     try {
         $logicSrc = Join-Path $repoRoot "launcher\src\tw\rock\sharphome\SharpHomeLogic.java"
+        $qrSrc = Join-Path $repoRoot "launcher\src\tw\rock\sharphome\QrCodeGenerator.java"
         $testSrc = Join-Path $repoRoot "tests\java\SharpHomeLogicTest.java"
-        & $javac -encoding UTF-8 --release 8 -d $tmpOut $logicSrc $testSrc
+        & $javac -encoding UTF-8 --release 8 -d $tmpOut $logicSrc $qrSrc $testSrc
         $compileOk = ($LASTEXITCODE -eq 0)
         Assert-True "Compile SharpHomeLogic + SharpHomeLogicTest (Java 8)" $compileOk
         if ($compileOk) {
@@ -383,9 +384,11 @@ try {
     Assert-True "E2E 03 merges notification listener without overwriting leanback service" (
         $after03.settings.secure.enabled_notification_listeners -eq "com.google.android.leanbacklauncher/.recommendations.NotificationsService:tw.rock.sharphome/tw.rock.sharphome.MediaBridgeService"
     )
-    Assert-True "E2E 03 grants WRITE_SETTINGS + WRITE_SECURE_SETTINGS & sets timeouts" (
+    Assert-True "E2E 03 grants WRITE_SETTINGS + WRITE_SECURE_SETTINGS + READ/WRITE_EXTERNAL_STORAGE & sets timeouts" (
         ($after03.appops.'tw.rock.sharphome|WRITE_SETTINGS' -eq "allow") -and
         (@($after03.grants.'tw.rock.sharphome') -contains "android.permission.WRITE_SECURE_SETTINGS") -and
+        (@($after03.grants.'tw.rock.sharphome') -contains "android.permission.READ_EXTERNAL_STORAGE") -and
+        (@($after03.grants.'tw.rock.sharphome') -contains "android.permission.WRITE_EXTERNAL_STORAGE") -and
         ($after03.settings.system.screen_off_timeout -eq "2147483647")
     )
 
@@ -494,10 +497,12 @@ try {
     $rKeep99 = Invoke-ScriptChild $s99 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkKeep, "-KeepApp")
     $afterKeep = Read-MockState $stKeep
     $secGrants = if ($afterKeep.grants.PSObject.Properties["tw.rock.sharphome"]) { @($afterKeep.grants.'tw.rock.sharphome') } else { @() }
-    Assert-True "E2E 99 -KeepApp keeps APK, revokes WRITE_SECURE_SETTINGS, resets WRITE_SETTINGS & disables guard for BootReceiver" (
+    Assert-True "E2E 99 -KeepApp keeps APK, revokes WRITE_SECURE_SETTINGS + READ/WRITE_EXTERNAL_STORAGE, resets WRITE_SETTINGS & disables guard for BootReceiver" (
         ($rKeep03.ExitCode -eq 0) -and ($rKeep99.ExitCode -eq 0) -and
         (@($afterKeep.packages) -contains "tw.rock.sharphome") -and
         ($secGrants -notcontains "android.permission.WRITE_SECURE_SETTINGS") -and
+        ($secGrants -notcontains "android.permission.READ_EXTERNAL_STORAGE") -and
+        ($secGrants -notcontains "android.permission.WRITE_EXTERNAL_STORAGE") -and
         ($afterKeep.appops.'tw.rock.sharphome|WRITE_SETTINGS' -eq "default") -and
         ($afterKeep.settings.secure.enabled_accessibility_services -notmatch "tw\.rock\.sharphome")
     )

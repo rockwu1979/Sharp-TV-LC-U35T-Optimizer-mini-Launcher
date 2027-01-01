@@ -209,9 +209,9 @@ switch ($subCmd) {
                 $remoteRc = 1
                 $outLines += "Unknown package: $pkg"
             } else {
-                $cur = if ($state.grants.PSObject.Properties[$pkg]) { @($state.grants.$pkg) } else { @() }
+                $cur = @(if ($state.grants.PSObject.Properties[$pkg]) { $state.grants.$pkg })
                 if ($cur -notcontains $perm) { $cur += $perm }
-                Set-JsonProp $state.grants $pkg $cur
+                Set-JsonProp $state.grants $pkg @($cur)
                 Save-State $state
             }
         }
@@ -221,20 +221,20 @@ switch ($subCmd) {
                 $remoteRc = 1
                 $outLines += "Unknown package: $pkg"
             } else {
-                $cur = if ($state.grants.PSObject.Properties[$pkg]) { @($state.grants.$pkg | Where-Object { $_ -ne $perm }) } else { @() }
-                Set-JsonProp $state.grants $pkg $cur
+                $cur = @(if ($state.grants.PSObject.Properties[$pkg]) { $state.grants.$pkg | Where-Object { $_ -ne $perm } })
+                Set-JsonProp $state.grants $pkg @($cur)
                 Save-State $state
             }
         }
         elseif ($innerCmd -match '^pm\s+(disable|enable)\s+([a-zA-Z0-9_./]+)$') {
             $act = $matches[1]; $comp = $matches[2]
-            $curDis = if ($state.PSObject.Properties["disabledComponents"]) { @($state.disabledComponents) } else { @() }
+            $curDis = @(if ($state.PSObject.Properties["disabledComponents"]) { $state.disabledComponents })
             if ($act -eq "disable") {
                 if ($curDis -notcontains $comp) { $curDis += $comp }
             } else {
                 $curDis = @($curDis | Where-Object { $_ -ne $comp })
             }
-            Set-JsonProp $state "disabledComponents" $curDis
+            Set-JsonProp $state "disabledComponents" @($curDis)
             Save-State $state
             $outLines += "Component $comp new state: ${act}d"
         }

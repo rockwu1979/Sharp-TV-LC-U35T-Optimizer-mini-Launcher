@@ -2,11 +2,11 @@
 
 # Sharp LC-U35T (Android TV 6.0.1) Optimizer & Sharp Home Mini-Launcher
 
-A complete **non-root** diagnostics, performance tuning, SmartTube optimization, and custom ultra-lightweight **Sharp Home (`tw.rock.sharphome` v1.8.1)** TV launcher suite built specifically for legacy **Sharp 4K Android TV (`LC-U35T`, Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM)**.
+A complete **non-root** diagnostics, performance tuning, SmartTube optimization, and custom ultra-lightweight **Sharp Home (`tw.rock.sharphome` v1.9.0)** TV launcher suite built specifically for legacy **Sharp 4K Android TV (`LC-U35T`, Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM)**.
 
 All system adjustments run over ADB without root. Before modifying any setting, the optimization, enablement, and build/install scripts snapshot your TV's existing settings into `scripts/backup_original_settings.json` so [scripts/99_restore_sharp_tv.ps1](scripts/99_restore_sharp_tv.ps1) can restore recorded values and uninstall the launcher cleanly (see [Restore & Reversibility Boundaries](#restore--reversibility-boundaries)).
 
-> **Pre-built APK Download**: Grab the latest signed `sharp_home.apk` (~93 KB) from [GitHub Releases](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest). Full version history: [CHANGELOG.md](CHANGELOG.md) | [繁體中文更新紀錄](CHANGELOG.zh-TW.md).
+> **Pre-built APK Download**: Grab the latest signed `sharp_home.apk` (~128 KB) from [GitHub Releases](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest). Full version history: [CHANGELOG.md](CHANGELOG.md) | [繁體中文更新紀錄](CHANGELOG.zh-TW.md).
 
 > [!CAUTION]
 > **Security Notice (Read First)**: The Sharp LC-U35T Android security patch level is frozen at **2018-08-05**. After completing optimization, installation, and verification, **turn OFF Network Debugging / USB Debugging (TCP port 5555)** under **TV Settings → Developer Options** so unauthorized devices on your LAN cannot access ADB.
@@ -15,13 +15,13 @@ All system adjustments run over ADB without root. Before modifying any setting, 
 
 ## Live TV Screenshots
 
-| Embedded Spotify Mini Media Card (Sunset) | Sharp Home Settings Modal |
+| Personal SD Photo + Offline Local MP3 Card (v1.9.0) | Sharp Home Settings Modal (11 Options, v1.9.0) |
 | :---: | :---: |
-| ![Spotify Mini Media Card](docs/screenshots/home_v140_spotify_card.png) | ![Sharp Home Settings](docs/screenshots/home_v160_settings.png) |
+| ![Local Photo & MP3 Card](docs/screenshots/home_v190_local_mp3.png) | ![Sharp Home Settings](docs/screenshots/home_v190_settings.png) |
 
-| Photo Frame Mode (Hidden Dock + Dimmed + 30s Slideshow + Music) | Ultra-Slim Dark 7-Day Forecast Panel (City Night) |
+| Photo Frame Mode (Hidden Dock + Dimmed + 30s Slideshow + Music) | Embedded Spotify Mini Media Card (Sunset) |
 | :---: | :---: |
-| ![Photo Frame Mode](docs/screenshots/home_v150_photoframe.png) | ![City Night Wallpaper](docs/screenshots/home_v134_live.png) |
+| ![Photo Frame Mode](docs/screenshots/home_v150_photoframe.png) | ![Spotify Mini Media Card](docs/screenshots/home_v140_spotify_card.png) |
 
 ---
 
@@ -76,11 +76,23 @@ After installing **SmartTube Stable (`org.smarttube.stable`, `armeabi-v7a` 32-bi
 | User Interface → Card Previews | **Disabled** | Reduces RAM spikes and frame drops on 1.31 GB RAM |
 | Auto Frame Rate (AFR) | **OFF** | Prevents black-screen flicker and A/V desync between clips |
 
-### Stage 4: Sharp Home Mini-Launcher (`tw.rock.sharphome` v1.8.1)
+### Stage 4: Sharp Home Mini-Launcher (`tw.rock.sharphome` v1.9.0)
 
-A ~93 KB custom Android TV launcher ([launcher/](launcher/)) tailored for 1.31 GB RAM and Android 6.0.1:
+A ~128 KB custom Android TV launcher ([launcher/](launcher/)) tailored for 1.31 GB RAM and Android 6.0.1:
 
 #### Key Features
+- **Offline Personal Photo Frame & Native Local MP3/FLAC Player (`LocalMediaRepository` + `LocalAudioPlayer`)**:
+  - Discovers personal photos (`JPG`/`PNG`/`WEBP`) and audio tracks (`MP3`/`M4A`/`FLAC`/`OGG`/`WAV`) across mounted portable SD/USB drives (`/storage/<UUID>/`) and internal storage. Personal photos are normalized to 1080p `RGB_565` JPEG inside app cache and served via `https://local.sharphome/` while keeping `setAllowFileAccess(false)`.
+  - Pure native **`MediaExtractor` + `MediaCodec` (preferring `OMX.google.*` software decoders) + `AudioTrack`** engine bypasses MediaTek MT5890's silent `OMX.MTK.AUDIO.DECODER.DSPMP3` DSP codec, delivering **0.67 s offline startup, ~2% CPU, and 0 audio underruns** with full Mini Media Card integration (cyan `Local MP3` dot + `⏹ Stop`).
+  - Configurable **Photo Source** (`Mixed (Default)` / `Local (SD/TV)` / `Online`) and **Music Source** (`Mixed (Default)` / `Local MP3` / `Spotify (Top 50)` / `SmartTube (Top Views)` / `Off`) inside Sharp Settings, with live detected file counts.
+- **On-Demand Offline QR Code & LAN HTTP Uploader (`QrCodeGenerator` + `LocalUploadServer`)**:
+  - Zero-dependency offline ISO/IEC 18004 QR Code encoder (Version 3-M / 4-M crisp SVG) paired with a temporary LAN HTTP server (port `8765`, fresh 6-digit random PIN embedded in QR URL, constant-time token check).
+  - Lets any phone or computer on the same LAN upload multiple photos & MP3/FLAC tracks directly to the TV's SD card (or internal fallback) via 8 KB streaming writes (30 MB/file cap, 20 MB free-space reserve, filename sanitization, live delete), and **stops the port immediately** when closing the modal, leaving Home, or after 15 minutes idle.
+- **Smart 8-Slot Dynamic Dock**:
+  - First 5 slots automatically rank by usage frequency (`SmartTube`, `QR Upload`, `Spotify`, `TV / Input`, `Photo Frame`, plus any app launched from *All Apps*); last 3 slots remain fixed (`All Apps`, `Sharp Settings`, `Clean RAM`).
+- **Public Popularity Online Music Modes (Spotify Top 50 & SmartTube Top-Viewed Music)**:
+  - **Spotify (Top 50)**: resumes an active Spotify session or launches Spotify Global Top 50 (`spotify:playlist:37i9dQZEVXbMDoHDwVN2tF:play`) and returns seamlessly to Photo Frame once audio starts.
+  - **SmartTube (Top Views)**: reuses your last logged-in SmartTube account (zero hardcoded credentials), navigates to the **Music** topic tab during a 28-second opt-in window, parses public YouTube view counts (`萬`/`億`/`K`/`M`/`views`), and starts the highest-viewed track in the background.
 - **Bilingual UI (English Default + Traditional Chinese Switch)** & **Dynamic Weather Location**:
   - Defaults to **English** UI with instant switching to **Traditional Chinese (`繁體中文`)** in Sharp Settings (no restart required).
   - **System Default Location** resolves your city automatically from the Android system timezone (zero GPS/location permissions, zero IP sharing with third-party geo services).
@@ -117,11 +129,15 @@ sharp-tv-optimizer/
 │       ├── MainActivity.java              # Activity lifecycle, WebView, remote keys & thin TvBridge
 │       ├── SslHelper.java                 # 22 bundled public root CAs & TLSv1.2 HTTP transport
 │       ├── WallpaperRepository.java       # Wallhaven pools, 1080p normalization, 10-file LRU & offline cache
+│       ├── LocalMediaRepository.java      # Portable SD/USB & internal photo/audio discovery & writable target routing
+│       ├── LocalAudioPlayer.java          # Native MediaExtractor + OMX.google MediaCodec + AudioTrack PCM engine
+│       ├── QrCodeGenerator.java           # Zero-dependency offline ISO/IEC 18004 QR encoder (V3-M/V4-M SVG)
+│       ├── LocalUploadServer.java         # On-demand PIN-protected LAN HTTP uploader & media manager
 │       ├── MediaSessionMonitor.java       # Spotify/SmartTube sessions, ghost-play recovery & cross-app stop
-│       ├── PowerController.java           # Photo Frame brightness, Spotify auto-return & hardware standby
+│       ├── PowerController.java           # Photo Frame brightness, multi-source audio & hardware standby
 │       ├── SharpHomeLogic.java            # Zero-Android-dependency pure Java logic (directly unit-tested)
-│       ├── HomeGuardService.java          # AccessibilityService for instant Home key & boot/wake guard
-│       ├── BootReceiver.java              # Boot broadcast receiver
+│       ├── HomeGuardService.java          # AccessibilityService for Home key, boot guard & opt-in SmartTube Music
+│       ├── BootReceiver.java              # Boot broadcast receiver (gated on HomeGuardService)
 │       └── MediaBridgeService.java        # NotificationListenerService bridge for MediaSession access
 ├── scripts/
 │   ├── lib/adb_common.ps1                 # Android 6 __ADB_RC exit capture, verified readbacks, eth0 guard & backup
@@ -132,8 +148,8 @@ sharp-tv-optimizer/
 ├── tests/
 │   ├── run_tests.ps1                      # 5-suite runner: AST, helpers, Java tests, secret scan & Mock ADB E2E
 │   ├── mock_adb.cmd / mock_adb.ps1        # Android 6 simulator (shell local exit=0, __ADB_RC, +/- location syntax)
-│   └── java/SharpHomeLogicTest.java       # Pure Java unit tests (56 assertions)
-├── CHANGELOG.md / CHANGELOG.zh-TW.md      # Full bilingual changelog (v1.0.0 – v1.8.1)
+│   └── java/SharpHomeLogicTest.java       # Pure Java unit tests (77 assertions)
+├── CHANGELOG.md / CHANGELOG.zh-TW.md      # Full bilingual changelog (v1.0.0 – v1.9.0)
 └── README.md / README.zh-TW.md            # English (default) & Traditional Chinese documentation
 ```
 
@@ -145,7 +161,8 @@ To provide instant physical Home-key capture, background media controls, and tru
 | :--- | :--- | :--- |
 | **`WRITE_SECURE_SETTINGS`** | **Elevated system permission** used exclusively in [PowerController.java](launcher/src/tw/rock/sharphome/PowerController.java) when Auto Power-Off fires to write `screensaver_enabled=0` and `sleep_timeout=10000` (preventing Android TV Backdrop screensaver so the TV enters true hardware sleep) and restore `sleep_timeout=-1` on resume. Optional if you do not use Auto Power-Off. | Uninstalled by default via `99_restore_sharp_tv.ps1`, or run `pm revoke tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS` |
 | **`WRITE_SETTINGS`** (`appops`) | Used exclusively in [PowerController.java](launcher/src/tw/rock/sharphome/PowerController.java) to update `screen_off_timeout` during Auto Power-Off and restore on resume. | Uninstall or `appops set tw.rock.sharphome WRITE_SETTINGS default` |
-| **`BIND_ACCESSIBILITY_SERVICE`** (`HomeGuardService`) | Used in [HomeGuardService.java](launcher/src/tw/rock/sharphome/HomeGuardService.java) only to intercept physical `KEYCODE_HOME` and return to Sharp Home on boot/wake over Sharp's HDMI overlay; does not inspect screen text or credentials. | `99_restore_sharp_tv.ps1` removes only Sharp Home from the colon-separated list, preserving other services |
+| **`BIND_ACCESSIBILITY_SERVICE`** (`HomeGuardService`) | Used in [HomeGuardService.java](launcher/src/tw/rock/sharphome/HomeGuardService.java) for: (1) instant `KEYCODE_HOME` capture & boot/wake return over Sharp's HDMI overlay, and (2) **only during a 28-second opt-in window** when Photo Frame launches *SmartTube (Top Views)*, reading SmartTube's own UI (`packageNames` scoped strictly to Leanback, Sharp TV, and SmartTube) to confirm the last-selected account, select the *Music* tab, and click the highest-viewed music card. Inactive during normal manual use; never inspects other apps or credentials. | `99_restore_sharp_tv.ps1` removes only Sharp Home from the colon-separated list, preserving other services |
+| **`READ_EXTERNAL_STORAGE` & `WRITE_EXTERNAL_STORAGE`** | Used exclusively in [LocalMediaRepository.java](launcher/src/tw/rock/sharphome/LocalMediaRepository.java) and [LocalUploadServer.java](launcher/src/tw/rock/sharphome/LocalUploadServer.java) to scan personal SD/TV photos & audio tracks for offline Photo Frame playback and save/delete files uploaded via the PIN-protected QR Upload modal. | Uninstalled by default via `99_restore_sharp_tv.ps1`, or automatically revoked with `pm revoke` under `-KeepApp` |
 | **`BIND_NOTIFICATION_LISTENER_SERVICE`** (`MediaBridgeService`) | Used solely so `MediaSessionManager` grants access to active media metadata & transport controls; does not read general notifications. | `99_restore_sharp_tv.ps1` removes only Sharp Home from the list, keeping stock Leanback services intact |
 | **`KILL_BACKGROUND_PROCESSES`** | Triggered only on manual **⚡ Clean RAM** or when switching between different media apps; protects all system, Sharp, and MediaTek core packages. | User-initiated only |
 
@@ -158,7 +175,7 @@ To provide instant physical Home-key capture, background media controls, and tru
 #### Build, Install & Automated Testing (No Android Studio / No Gradle)
 Requires only **OpenJDK 17** and **Android SDK (`platforms/android-34` + `build-tools/34.0.0`)**:
 ```powershell
-# 1. Run full automated test suite (no TV required: AST, helper tests, 38 Java tests, secret scan & Android 6 Mock ADB E2E)
+# 1. Run full automated test suite (no TV required: AST, helper tests, 77 Java tests, secret scan & Android 6 Mock ADB E2E)
 .\tests\run_tests.ps1
 
 # 2. Build, sign (v1+v2), backup settings, install & merge services safely
@@ -202,8 +219,9 @@ Run the restore script to revert settings from `scripts/backup_original_settings
 
 ## Changelog Summary
 
-See **[CHANGELOG.md](CHANGELOG.md)** ([繁體中文版](CHANGELOG.zh-TW.md)) for the full 29-version breakdown and UTC+8 timeline (including **Claude static source-code reviews — not device-verified — starting `2027-01-01 20:20`**):
+See **[CHANGELOG.md](CHANGELOG.md)** ([繁體中文版](CHANGELOG.zh-TW.md)) for the full version breakdown and UTC+8 timeline (including **Claude static source-code reviews — not device-verified — starting `2027-01-01 20:20`**):
 
+- **v1.9.0 (`2027-01-02 01:48`)**: Added **Offline Personal Photo Frame & Local MP3/FLAC playback** (`LocalMediaRepository` + native `MediaExtractor`/`OMX.google.*`/`AudioTrack` PCM engine bypassing MT5890's silent DSPMP3 codec, 0.67s startup / 2% CPU), **On-demand Offline QR Code & PIN-protected LAN HTTP Uploader** (`QrCodeGenerator` + `LocalUploadServer`), **Smart 8-Slot Dynamic Dock** (top 5 ranked by usage + fixed `All Apps`, `Sharp Settings`, `Clean RAM`), **Photo & Music Source selectors** (`Mixed` / `Local` / `Spotify Top 50` / `SmartTube Top Views` / `Off` using public online view counts), `READ/WRITE_EXTERNAL_STORAGE` grant & `-KeepApp` revoke, and expanded tests (71 PowerShell/E2E + 77 Java = 148 passing checks).
 - **v1.8.1 (`2027-01-01 23:40`)**: Added `*backup_original_settings*.json` to `.gitignore`, target device/API guard (`LC-U35T` / API 23, override with `-Force`), strict allowlist validation on restored backup JSON keys/packages/modes, exit-code checks on every `build_and_install.ps1` step, full `-KeepApp` cleanup (revokes `WRITE_SECURE_SETTINGS`, resets `WRITE_SETTINGS`, stops app, and gates `BootReceiver` on `HomeGuardService`), 3 MB + `inJustDecodeBounds` album art cap, single-source Photo Frame dimming (eliminates double-dimming), full `localStorage` validation, 4×4 paginated All Apps modal, and expanded Mock ADB tests (71 PowerShell/E2E + 56 Java = 127 passing checks).
 - **v1.8.0 (`2027-01-01 22:55`)**: Added **Language selector** (English default, Traditional Chinese switchable) and **Weather Location setting** (System timezone default + D-pad QWERTY keyboard for English cities); applied security hardening (`escapeHtml`, `usesCleartextTraffic="false"`, HTTPS-only, `setAllowFileAccess(false)`, 2 MB / 10 MB caps), fixed `d8` command-line limit via `classes.jar`, and bundled post-`v1.7.1` Mock ADB E2E tests and English-first bilingual docs into the release.
 - **v1.7.1 (`2027-01-01 21:07`)**: Android 6 remote exit-code capture (`__ADB_RC=$?`), pre-launch backup in `build_and_install.ps1`, pre-modified backup detection & `-UseStockDefaults`, `screen_off_timeout=1200000` fallback, readback verification for location & `appops`, and transparent permissions table. *(Note: Mock ADB E2E tests and English-first README were committed to `main` after the `v1.7.1` tag and first shipped in `v1.8.0`.)*
