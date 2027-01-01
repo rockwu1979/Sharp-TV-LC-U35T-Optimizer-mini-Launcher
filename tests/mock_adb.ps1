@@ -128,6 +128,12 @@ switch ($subCmd) {
         elseif ($innerCmd -eq "false") {
             $remoteRc = 1
         }
+        elseif ($innerCmd -match '^getprop\s+ro\.product\.model$') {
+            $outLines += $(if ($state.PSObject.Properties["model"] -and $state.model) { [string]$state.model } else { "LC-U35T" })
+        }
+        elseif ($innerCmd -match '^getprop\s+ro\.build\.version\.sdk$') {
+            $outLines += $(if ($state.PSObject.Properties["sdkInt"] -and $state.sdkInt) { [string]$state.sdkInt } else { "23" })
+        }
         elseif ($innerCmd -match '^ip\s+addr\s+show\s+eth0$') {
             if ($state.eth0Up) {
                 $outLines += "2: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 state UP qlen 1000"
@@ -208,6 +214,29 @@ switch ($subCmd) {
                 Set-JsonProp $state.grants $pkg $cur
                 Save-State $state
             }
+        }
+        elseif ($innerCmd -match '^pm\s+revoke\s+([a-zA-Z0-9_.]+)\s+([a-zA-Z0-9_.]+)$') {
+            $pkg = $matches[1]; $perm = $matches[2]
+            if (@($state.packages) -notcontains $pkg) {
+                $remoteRc = 1
+                $outLines += "Unknown package: $pkg"
+            } else {
+                $cur = if ($state.grants.PSObject.Properties[$pkg]) { @($state.grants.$pkg | Where-Object { $_ -ne $perm }) } else { @() }
+                Set-JsonProp $state.grants $pkg $cur
+                Save-State $state
+            }
+        }
+        elseif ($innerCmd -match '^pm\s+(disable|enable)\s+([a-zA-Z0-9_./]+)$') {
+            $act = $matches[1]; $comp = $matches[2]
+            $curDis = if ($state.PSObject.Properties["disabledComponents"]) { @($state.disabledComponents) } else { @() }
+            if ($act -eq "disable") {
+                if ($curDis -notcontains $comp) { $curDis += $comp }
+            } else {
+                $curDis = @($curDis | Where-Object { $_ -ne $comp })
+            }
+            Set-JsonProp $state "disabledComponents" $curDis
+            Save-State $state
+            $outLines += "Component $comp new state: ${act}d"
         }
         elseif ($innerCmd -match '^appops\s+get\s+([a-zA-Z0-9_.]+)\s+([A-Z0-9_]+)$') {
             $pkg = $matches[1]; $op = $matches[2]

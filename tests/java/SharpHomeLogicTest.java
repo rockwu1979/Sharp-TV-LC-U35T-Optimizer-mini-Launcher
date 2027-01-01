@@ -114,6 +114,13 @@ public class SharpHomeLogicTest {
         check("isHttpsUrl rejects javascript:", !SharpHomeLogic.isHttpsUrl("javascript:alert(1)"));
         check("isHttpsUrl rejects file:// and null", !SharpHomeLogic.isHttpsUrl("file:///etc/passwd") && !SharpHomeLogic.isHttpsUrl(null));
 
+        // 11. BootReceiver colon-list guard (v1.8.1 -KeepApp inert check)
+        String guardComp = "tw.rock.sharphome/tw.rock.sharphome.HomeGuardService";
+        check("isServiceEnabledInColonList exact match", SharpHomeLogic.isServiceEnabledInColonList(guardComp, guardComp));
+        check("isServiceEnabledInColonList multi-entry match", SharpHomeLogic.isServiceEnabledInColonList("com.other/.Svc:" + guardComp, guardComp));
+        check("isServiceEnabledInColonList false when removed", !SharpHomeLogic.isServiceEnabledInColonList("com.other/.Svc", guardComp));
+        check("isServiceEnabledInColonList false on null/empty", !SharpHomeLogic.isServiceEnabledInColonList(null, guardComp) && !SharpHomeLogic.isServiceEnabledInColonList("", guardComp));
+
         System.out.println("Java unit tests summary: " + passed + " passed, " + failed + " failed.");
         if (failed > 0) {
             System.exit(1);

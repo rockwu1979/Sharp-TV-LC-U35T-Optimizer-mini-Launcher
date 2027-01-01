@@ -118,6 +118,18 @@ $dirtySettings = @{
 Assert-True "BackupPreModifiedFields clean snapshot -> 0 suspects" ((@(Test-BackupPreModifiedFields -SettingsMap $cleanSettings)).Count -eq 0)
 Assert-True "BackupPreModifiedFields dirty snapshot -> flags suspects" ((@(Test-BackupPreModifiedFields -SettingsMap $dirtySettings)).Count -ge 3)
 
+# Device compatibility & Backup JSON allowlist validators (v1.8.1)
+Assert-True "TargetDeviceCompatible accepts LC-U35T API 23" (Test-TargetDeviceCompatible -Model "LC-U35T" -SdkInt "23").Compatible
+Assert-True "TargetDeviceCompatible rejects wrong model" (-not (Test-TargetDeviceCompatible -Model "Pixel 8" -SdkInt "23").Compatible)
+Assert-True "TargetDeviceCompatible rejects wrong API level" (-not (Test-TargetDeviceCompatible -Model "LC-U35T" -SdkInt "34").Compatible)
+Assert-True "ValidSettingKey accepts valid key" (Test-ValidSettingKey -FullKey "global/wifi_on")
+Assert-True "ValidSettingKey rejects injection" (-not (Test-ValidSettingKey -FullKey "global/wifi_on;id"))
+Assert-True "ValidSettingKey rejects unknown namespace" (-not (Test-ValidSettingKey -FullKey "evil/wifi_on"))
+Assert-True "ValidPackageName accepts valid pkg" (Test-ValidPackageName -PackageName "tw.rock.sharphome")
+Assert-True "ValidPackageName rejects injection" (-not (Test-ValidPackageName -PackageName "com.evil;rm -rf /"))
+Assert-True "ValidAppOpMode accepts valid modes" ((Test-ValidAppOpMode "allow") -and (Test-ValidAppOpMode "ignore") -and (Test-ValidAppOpMode "default"))
+Assert-True "ValidAppOpMode rejects injection" (-not (Test-ValidAppOpMode "allow;id"))
+
 # Script Safety Contracts
 $buildScript = Get-Content (Join-Path $repoRoot "launcher\build_and_install.ps1") -Raw
 $idxBackup = $buildScript.IndexOf("Save-TvSettingsBackupIfMissing")
@@ -228,12 +240,21 @@ $mockWork = Join-Path ([System.IO.Path]::GetTempPath()) ("sharphome_mock_" + [gu
 New-Item -ItemType Directory -Force -Path $mockWork | Out-Null
 
 function New-CleanMockTvState {
-    param([string]$Eth0Ip = "198.51.100.50", [bool]$Eth0Up = $true, [string]$FailRegex = "")
+    param(
+        [string]$Eth0Ip = "198.51.100.50",
+        [bool]$Eth0Up = $true,
+        [string]$FailRegex = "",
+        [string]$Model = "LC-U35T",
+        [string]$SdkInt = "23"
+    )
     return [ordered]@{
-        eth0Up       = $Eth0Up
-        eth0Ip       = $Eth0Ip
-        failCmdRegex = $FailRegex
-        packages     = @("com.android.printspooler", "com.android.dreams.basic", "com.google.android.marvin.talkback")
+        model              = $Model
+        sdkInt             = $SdkInt
+        eth0Up             = $Eth0Up
+        eth0Ip             = $Eth0Ip
+        failCmdRegex       = $FailRegex
+        disabledComponents = @()
+        packages           = @("com.android.printspooler", "com.android.dreams.basic", "com.google.android.marvin.talkback")
         grants       = [ordered]@{}
         appops       = [ordered]@{}
         settings     = [ordered]@{
@@ -435,6 +456,51 @@ try {
     $env:MOCK_ADB_STATE = $stFail03
     $rFail03 = Invoke-ScriptChild $s03 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkFail03)
     Assert-True "Failure case: 03 reports failure (exit!=0) when remote pm grant returns __ADB_RC=1" ($rFail03.ExitCode -ne 0)
+
+    # 5E: Failure Case - Non-target device aborts without -Force (zero changes)
+    $stWrongDev = Join-Path $mockWork "state_wrongdev.json"
+    $bkWrongDev = Join-Path $mockWork "backup_wrongdev.json"
+    Write-MockState $stWrongDev (New-CleanMockTvState -Model "Pixel 8" -SdkInt "34")
+    $env:MOCK_ADB_STATE = $stWrongDev
+    $beforeDevSnap = ((Read-MockState $stWrongDev).settings | ConvertTo-Json -Depth 10 -Compress)
+    $rWrongDev = Invoke-ScriptChild $s02 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkWrongDev)
+    $afterDevSnap = ((Read-MockState $stWrongDev).settings | ConvertTo-Json -Depth 10 -Compress)
+    Assert-True "Failure case: non-target device (Pixel 8 / API 34) aborts with zero changes" (
+        ($rWrongDev.ExitCode -ne 0) -and (-not (Test-Path $bkWrongDev)) -and ($beforeDevSnap -eq $afterDevSnap)
+    )
+
+    # 5F: Failure Case - Tampered backup JSON injection is rejected by 99_restore
+    $stInject = Join-Path $mockWork "state_inject.json"
+    $bkInject = Join-Path $mockWork "backup_inject.json"
+    Write-MockState $stInject (New-CleanMockTvState)
+    $evilBk = [ordered]@{
+        backedUpAt = "2027-01-01T00:00:00Z"
+        settings   = [ordered]@{ "global/wifi_on;id" = "1" }
+        appops     = [ordered]@{ "com.evil;id" = "allow;id" }
+    } | ConvertTo-Json -Depth 4
+    [System.IO.File]::WriteAllText($bkInject, $evilBk, (New-Object System.Text.UTF8Encoding($false)))
+    $env:MOCK_ADB_STATE = $stInject
+    $rInject = Invoke-ScriptChild $s99 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkInject)
+    Assert-True "Failure case: 99 rejects tampered backup JSON keys/packages (exit!=0)" ($rInject.ExitCode -ne 0)
+
+    # 5G: -KeepApp revokes WRITE_SECURE_SETTINGS, resets WRITE_SETTINGS & removes HomeGuardService (making BootReceiver inert)
+    $stKeep = Join-Path $mockWork "state_keep.json"
+    $bkKeep = Join-Path $mockWork "backup_keep.json"
+    $keepObj = New-CleanMockTvState
+    $keepObj.packages += "tw.rock.sharphome"
+    Write-MockState $stKeep $keepObj
+    $env:MOCK_ADB_STATE = $stKeep
+    $rKeep03 = Invoke-ScriptChild $s03 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkKeep)
+    $rKeep99 = Invoke-ScriptChild $s99 @("-TvIp", "198.51.100.50", "-AdbPath", $mockAdb, "-BackupPath", $bkKeep, "-KeepApp")
+    $afterKeep = Read-MockState $stKeep
+    $secGrants = if ($afterKeep.grants.PSObject.Properties["tw.rock.sharphome"]) { @($afterKeep.grants.'tw.rock.sharphome') } else { @() }
+    Assert-True "E2E 99 -KeepApp keeps APK, revokes WRITE_SECURE_SETTINGS, resets WRITE_SETTINGS & disables guard for BootReceiver" (
+        ($rKeep03.ExitCode -eq 0) -and ($rKeep99.ExitCode -eq 0) -and
+        (@($afterKeep.packages) -contains "tw.rock.sharphome") -and
+        ($secGrants -notcontains "android.permission.WRITE_SECURE_SETTINGS") -and
+        ($afterKeep.appops.'tw.rock.sharphome|WRITE_SETTINGS' -eq "default") -and
+        ($afterKeep.settings.secure.enabled_accessibility_services -notmatch "tw\.rock\.sharphome")
+    )
 } finally {
     $env:MOCK_ADB_STATE = $prevMockEnv
     Remove-Item -Path $mockWork -Recurse -Force -ErrorAction SilentlyContinue
