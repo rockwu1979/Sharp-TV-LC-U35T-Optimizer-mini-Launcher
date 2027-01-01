@@ -4,9 +4,9 @@
 .DESCRIPTION
     不需連接電視、不需 Android Studio，即可驗證：
       1. 所有 PowerShell 腳本的 AST 語法正確性
-      2. scripts/lib/adb_common.ps1 核心安全函式單元測試
+      2. scripts/lib/adb_common.ps1 核心安全函式與腳本安全合約測試
       3. SharpHomeLogic.java 純 Java 單元測試
-      4. 開源倉庫敏感資訊安全掃描
+      4. 開源倉庫金鑰、Token／私鑰與非範例程式碼硬編碼內網 IP 掃描
 .EXAMPLE
     .\tests\run_tests.ps1
 #>
@@ -49,9 +49,9 @@ foreach ($f in $psFiles) {
 }
 
 # ------------------------------------------------------------------
-# Suite 2: adb_common.ps1 Unit Tests
+# Suite 2: adb_common.ps1 Unit Tests & Script Contracts
 # ------------------------------------------------------------------
-Write-Host "`n[2/4] PowerShell Helper Unit Tests (adb_common.ps1)"
+Write-Host "`n[2/4] PowerShell Helper Unit Tests & Script Contracts"
 . (Join-Path $repoRoot "scripts\lib\adb_common.ps1")
 
 $svcA = "com.example.other/.OtherAccessibilityService"
@@ -84,13 +84,47 @@ Assert-True "Prefix collision 192.168.1.5 vs .50 -> blocked" (-not (Test-IsWired
 Assert-True "eth0 DOWN -> blocked" (-not (Test-IsWiredEthernetIp -Eth0AddrOutput $eth0Down -TvIp "192.168.1.50"))
 Assert-True "Empty eth0 output -> blocked" (-not (Test-IsWiredEthernetIp -Eth0AddrOutput "" -TvIp "192.168.1.50"))
 
-# Resolve-LocationCommands (Android 6 +provider/-provider syntax)
+# Resolve-LocationCommands & Test-LocationProvidersEqual
 $locEmpty = @(Resolve-LocationCommands -TargetProvidersCsv "")
 Assert-True "Location empty produces only -gps and -network" (($locEmpty.Count -eq 2) -and ($locEmpty[0] -match '-gps$') -and ($locEmpty[1] -match '-network$'))
 $locGpsNet = @(Resolve-LocationCommands -TargetProvidersCsv "gps,network")
 Assert-True "Location gps,network adds +gps and +network" (($locGpsNet.Count -eq 4) -and ($locGpsNet[2] -match '\+gps$') -and ($locGpsNet[3] -match '\+network$'))
 $locReject = @(Resolve-LocationCommands -TargetProvidersCsv "gps;rm -rf /")
 Assert-True "Location ignores shell injection tokens" ($locReject.Count -eq 2)
+Assert-True "LocationProvidersEqual treats null and empty equal" (Test-LocationProvidersEqual -ExpectedCsv $null -ActualCsv "")
+Assert-True "LocationProvidersEqual ignores provider order" (Test-LocationProvidersEqual -ExpectedCsv "gps,network" -ActualCsv "network, gps")
+Assert-True "LocationProvidersEqual detects mismatch" (-not (Test-LocationProvidersEqual -ExpectedCsv "gps,network" -ActualCsv "gps"))
+
+# Parse-AdbShellRcOutput (Android 6 remote exit code extraction)
+$rcOk = Parse-AdbShellRcOutput -RawText "line1`nline2`n__ADB_RC=0"
+Assert-True "Parse-AdbShellRcOutput extracts exit=0 and strips marker" (($rcOk.RemoteExitCode -eq 0) -and ($rcOk.CleanOutput -eq "line1`nline2"))
+$rcFail = Parse-AdbShellRcOutput -RawText "Error: invalid arg`n__ADB_RC=1"
+Assert-True "Parse-AdbShellRcOutput extracts non-zero exit=1" (($rcFail.RemoteExitCode -eq 1) -and ($rcFail.CleanOutput -eq "Error: invalid arg"))
+$rcMissing = Parse-AdbShellRcOutput -RawText "output without marker"
+Assert-True "Parse-AdbShellRcOutput returns -1 if marker missing" ($rcMissing.RemoteExitCode -eq -1)
+
+# Test-BackupPreModifiedFields
+$cleanSettings = @{
+    "global/window_animation_scale" = "1.0"
+    "system/screen_off_timeout" = "1200000"
+    "secure/enabled_accessibility_services" = $null
+}
+$dirtySettings = @{
+    "global/window_animation_scale" = "0.5"
+    "system/screen_off_timeout" = "2147483647"
+    "secure/enabled_accessibility_services" = "tw.rock.sharphome/tw.rock.sharphome.HomeGuardService"
+}
+Assert-True "BackupPreModifiedFields clean snapshot -> 0 suspects" ((@(Test-BackupPreModifiedFields -SettingsMap $cleanSettings)).Count -eq 0)
+Assert-True "BackupPreModifiedFields dirty snapshot -> flags suspects" ((@(Test-BackupPreModifiedFields -SettingsMap $dirtySettings)).Count -ge 3)
+
+# Script Safety Contracts
+$buildScript = Get-Content (Join-Path $repoRoot "launcher\build_and_install.ps1") -Raw
+$idxBackup = $buildScript.IndexOf("Save-TvSettingsBackupIfMissing")
+$idxStart  = $buildScript.IndexOf("am start -n tw.rock.sharphome/.MainActivity")
+Assert-True "build_and_install.ps1 backs up settings BEFORE launching Sharp Home" (($idxBackup -gt 0) -and ($idxStart -gt $idxBackup))
+
+$restoreScript = Get-Content (Join-Path $repoRoot "scripts\99_restore_sharp_tv.ps1") -Raw
+Assert-True "99_restore_sharp_tv.ps1 fallback includes screen_off_timeout" ($restoreScript -match 'key\s*=\s*"screen_off_timeout"')
 
 # ------------------------------------------------------------------
 # Suite 3: Java Unit Tests (SharpHomeLogicTest)
@@ -143,24 +177,46 @@ if ($javac -and $javaExe) {
 }
 
 # ------------------------------------------------------------------
-# Suite 4: Repository Hygiene & Secret Leak Scan
+# Suite 4: Repository Hygiene & Secret Scan
 # ------------------------------------------------------------------
 Write-Host "`n[4/4] Repository Hygiene & Secret Scan"
 $jksFiles = @(Get-ChildItem -Path $repoRoot -Recurse -File -Include "*.jks","*.keystore","*.p12")
-Assert-True "No signing keystores in repo" ($jksFiles.Count -eq 0)
+Assert-True "No signing keystores (.jks/.keystore/.p12) in repo" ($jksFiles.Count -eq 0)
 
 $selfPath = $MyInvocation.MyCommand.Path
 $textFiles = @(Get-ChildItem -Path $repoRoot -Recurse -File -Include "*.ps1","*.java","*.xml","*.html","*.md","*.json" |
     Where-Object { $_.FullName -ne $selfPath })
-$pattern = "ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY"
-$leaks = @()
+$tokenPattern = "ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY"
+$tokenLeaks = @()
 foreach ($tf in $textFiles) {
     $content = Get-Content -Path $tf.FullName -Raw -ErrorAction SilentlyContinue
-    if ($content -match $pattern) {
-        $leaks += $tf.FullName.Substring($repoRoot.Length + 1)
+    if ($content -match $tokenPattern) {
+        $tokenLeaks += $tf.FullName.Substring($repoRoot.Length + 1)
     }
 }
-Assert-True "No personal IP / keystore password / token leaks" ($leaks.Count -eq 0) ($leaks -join ", ")
+Assert-True "No hardcoded GitHub tokens or private keys in repo" ($tokenLeaks.Count -eq 0) ($tokenLeaks -join ", ")
+
+# Scan non-comment runnable code lines in scripts/ and launcher/ for hardcoded RFC1918 LAN IPs
+$codeFiles = @(Get-ChildItem -Path (Join-Path $repoRoot "scripts"), (Join-Path $repoRoot "launcher") -Recurse -File -Include "*.ps1","*.java","*.html")
+$ipHits = @()
+foreach ($cf in $codeFiles) {
+    $inBlockComment = $false
+    $lineNo = 0
+    foreach ($line in (Get-Content -Path $cf.FullName -ErrorAction SilentlyContinue)) {
+        $lineNo++
+        $trim = $line.Trim()
+        if ($trim -match '^<#') { $inBlockComment = $true; continue }
+        if ($inBlockComment) {
+            if ($trim -match '#>$') { $inBlockComment = $false }
+            continue
+        }
+        if ($trim -match '^(#|//|\*)') { continue }
+        if ($trim -match '\b(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3})\b') {
+            $ipHits += "$($cf.FullName.Substring($repoRoot.Length + 1)):$lineNo"
+        }
+    }
+}
+Assert-True "No hardcoded RFC1918 LAN IPv4 addresses in runnable code" ($ipHits.Count -eq 0) ($ipHits -join ", ")
 
 Write-Host "`n============================================================"
 Write-Host ("  TOTAL: {0} passed, {1} failed" -f $script:Passed, $script:Failed)
