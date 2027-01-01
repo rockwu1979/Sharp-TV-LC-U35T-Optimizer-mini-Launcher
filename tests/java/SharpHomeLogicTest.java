@@ -90,6 +90,30 @@ public class SharpHomeLogicTest {
         check("interpolated pos clamps to duration", SharpHomeLogic.computeInterpolatedPositionMs(55000L, 1000L, 20000L, 1.0f, 60000L, true) == 60000L);
         check("interpolated pos static when paused", SharpHomeLogic.computeInterpolatedPositionMs(10000L, 1000L, 6000L, 1.0f, 60000L, false) == 10000L);
 
+        // 9. Timezone default location & custom English city query helpers (v1.8.0)
+        SharpHomeLogic.LocationPreset tzTp = SharpHomeLogic.resolveDefaultLocationFromTimeZone("Asia/Taipei");
+        check("tz Asia/Taipei -> Taipei without geocode", "Taipei".equals(tzTp.cityEn) && !tzTp.needsGeocode);
+        SharpHomeLogic.LocationPreset tzNy = SharpHomeLogic.resolveDefaultLocationFromTimeZone("America/New_York");
+        check("tz America/New_York -> New York without geocode", "New York".equals(tzNy.cityEn) && !tzNy.needsGeocode);
+        SharpHomeLogic.LocationPreset tzPrague = SharpHomeLogic.resolveDefaultLocationFromTimeZone("Europe/Prague");
+        check("tz Europe/Prague -> Prague with needsGeocode=true", "Prague".equals(tzPrague.cityEn) && tzPrague.needsGeocode);
+        SharpHomeLogic.LocationPreset tzNull = SharpHomeLogic.resolveDefaultLocationFromTimeZone(null);
+        check("tz null -> safe default Taipei", "Taipei".equals(tzNull.cityEn) && !tzNull.needsGeocode);
+        check("sanitizeCityQuery normalizes spaces & strips bad chars", "New York".equals(SharpHomeLogic.sanitizeCityQuery("  New   York;<>  ")));
+        check("sanitizeCityQuery handles null", "".equals(SharpHomeLogic.sanitizeCityQuery(null)));
+        String wUrl = SharpHomeLogic.buildOpenMeteoWeatherUrl(22.6273, 120.3014, "Asia/Taipei");
+        check("buildOpenMeteoWeatherUrl formats lat/lon/tz", wUrl.contains("latitude=22.6273") && wUrl.contains("longitude=120.3014") && wUrl.contains("timezone=Asia%2FTaipei"));
+        String gUrl = SharpHomeLogic.buildOpenMeteoGeocodingUrl("Kaohsiung");
+        check("buildOpenMeteoGeocodingUrl encodes city", gUrl.equals("https://geocoding-api.open-meteo.com/v1/search?name=Kaohsiung&count=1&language=en&format=json"));
+        check("buildOpenMeteoGeocodingUrl empty on blank", "".equals(SharpHomeLogic.buildOpenMeteoGeocodingUrl("   ")));
+
+        // 10. HTTPS-only URL enforcement (v1.8.0 security hardening)
+        check("isHttpsUrl accepts https", SharpHomeLogic.isHttpsUrl("https://api.open-meteo.com/v1/forecast"));
+        check("isHttpsUrl accepts uppercase HTTPS", SharpHomeLogic.isHttpsUrl("HTTPS://wallhaven.cc/api"));
+        check("isHttpsUrl rejects cleartext http", !SharpHomeLogic.isHttpsUrl("http://example.com/img.jpg"));
+        check("isHttpsUrl rejects javascript:", !SharpHomeLogic.isHttpsUrl("javascript:alert(1)"));
+        check("isHttpsUrl rejects file:// and null", !SharpHomeLogic.isHttpsUrl("file:///etc/passwd") && !SharpHomeLogic.isHttpsUrl(null));
+
         System.out.println("Java unit tests summary: " + passed + " passed, " + failed + " failed.");
         if (failed > 0) {
             System.exit(1);
