@@ -11,10 +11,12 @@ launcher/*.apk.idsig
 *.keystore
 *.p12
 
-# Local ADB / diagnostic logs / APK backups
+# Local ADB / diagnostic logs / APK backups / TV settings backups
 platform-tools/
 health_check_out/
 apk_backup/
+scripts/backup_original_settings.json
+*backup_original_settings*.json
 *.log
 *.xml.tmp
 sharp_home_preview*.png

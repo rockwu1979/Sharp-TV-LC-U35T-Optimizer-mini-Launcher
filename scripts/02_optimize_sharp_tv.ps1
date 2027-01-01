@@ -13,7 +13,8 @@ param(
     [int]$Port = 5555,
     [string]$AdbPath = "adb",
     [string]$BackupPath = (Join-Path $PSScriptRoot "backup_original_settings.json"),
-    [switch]$DisableWifi
+    [switch]$DisableWifi,
+    [switch]$Force
 )
 
 $ErrorActionPreference = "Stop"
@@ -21,6 +22,7 @@ $ErrorActionPreference = "Stop"
 
 $dev = "${TvIp}:${Port}"
 Connect-SharpTv -AdbPath $AdbPath -Dev $dev
+Assert-TargetDeviceCompatible -AdbPath $AdbPath -Dev $dev -Force:$Force
 
 # Safety guard BEFORE making any changes: ensure -DisableWifi will never sever a Wi-Fi ADB session
 if ($DisableWifi) {

@@ -69,7 +69,32 @@ if (-not $KeepApp) {
         Write-Host "  [SKIP] tw.rock.sharphome not installed"
     }
 } else {
-    Write-Host "=== [2] Keeping tw.rock.sharphome (-KeepApp specified) ==="
+    Write-Host "=== [2] Keeping tw.rock.sharphome (-KeepApp): revoking permissions & stopping app ==="
+    $pkgCheck = Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm path tw.rock.sharphome" -AllowError
+    if ($pkgCheck.Output -match "package:") {
+        try {
+            Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm revoke tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS" | Out-Null
+            Write-Host "  [OK] revoked WRITE_SECURE_SETTINGS"
+        } catch {
+            Write-Warning $_.Exception.Message
+            $failed++
+        }
+        try {
+            Set-AppOpVerified -AdbPath $AdbPath -Dev $dev -Package "tw.rock.sharphome" -Op "WRITE_SETTINGS" -Mode "default"
+        } catch {
+            Write-Warning $_.Exception.Message
+            $failed++
+        }
+        try {
+            Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "am force-stop tw.rock.sharphome" | Out-Null
+            Write-Host "  [OK] stopped tw.rock.sharphome (BootReceiver stays inert while HomeGuardService is disabled)"
+        } catch {
+            Write-Warning $_.Exception.Message
+            $failed++
+        }
+    } else {
+        Write-Host "  [SKIP] tw.rock.sharphome not installed"
+    }
 }
 
 Write-Host "=== [3] Restoring TV settings (with readback verification) ==="
@@ -82,6 +107,11 @@ if ((-not $UseStockDefaults) -and (Test-Path $BackupPath)) {
     $skipKeys = @("secure/enabled_accessibility_services", "secure/accessibility_enabled", "secure/enabled_notification_listeners")
     foreach ($prop in $bk.settings.PSObject.Properties) {
         if ($skipKeys -contains $prop.Name) { continue }
+        if (-not (Test-ValidSettingKey -FullKey $prop.Name)) {
+            Write-Warning "安全拒絕：備份檔包含非法設定鍵名 '$($prop.Name)'，已略過並計入失敗。"
+            $failed++
+            continue
+        }
         $pair = $prop.Name.Split('/')
         $ns = $pair[0]; $key = $pair[1]; $origVal = $prop.Value
         try {
@@ -99,12 +129,22 @@ if ((-not $UseStockDefaults) -and (Test-Path $BackupPath)) {
         }
     }
     foreach ($ap in $bk.appops.PSObject.Properties) {
+        if (-not (Test-ValidPackageName -PackageName $ap.Name)) {
+            Write-Warning "安全拒絕：備份檔包含非法套件名稱 '$($ap.Name)'，已略過並計入失敗。"
+            $failed++
+            continue
+        }
+        $mode = if ($ap.Value) { [string]$ap.Value } else { "default" }
+        if (-not (Test-ValidAppOpMode -Mode $mode)) {
+            Write-Warning "安全拒絕：備份檔包含非法 appops 模式 '$mode'（套件 $($ap.Name)），已略過並計入失敗。"
+            $failed++
+            continue
+        }
         $pkgCheck = Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm path $($ap.Name)" -AllowError
         if ($pkgCheck.Output -notmatch "package:") {
             Write-Host "  [SKIP] $($ap.Name) not installed"
             continue
         }
-        $mode = if ($ap.Value) { $ap.Value } else { "default" }
         try {
             Set-AppOpVerified -AdbPath $AdbPath -Dev $dev -Package $ap.Name -Op "WAKE_LOCK" -Mode $mode
         } catch {

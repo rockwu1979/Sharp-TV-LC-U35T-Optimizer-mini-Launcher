@@ -9,7 +9,8 @@ param(
     [string]$TvIp,
     [int]$Port = 5555,
     [string]$AdbPath = "adb",
-    [string]$BackupPath = (Join-Path $PSScriptRoot "backup_original_settings.json")
+    [string]$BackupPath = (Join-Path $PSScriptRoot "backup_original_settings.json"),
+    [switch]$Force
 )
 
 $ErrorActionPreference = "Stop"
@@ -17,6 +18,7 @@ $ErrorActionPreference = "Stop"
 
 $dev = "${TvIp}:${Port}"
 Connect-SharpTv -AdbPath $AdbPath -Dev $dev
+Assert-TargetDeviceCompatible -AdbPath $AdbPath -Dev $dev -Force:$Force
 Save-TvSettingsBackupIfMissing -AdbPath $AdbPath -Dev $dev -BackupPath $BackupPath
 
 # Verify tw.rock.sharphome is installed

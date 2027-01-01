@@ -18,7 +18,8 @@ param(
     [string]$PlatformVer = "android-34",
     [string]$BackupPath = (Join-Path (Split-Path -Parent $PSScriptRoot) "scripts\backup_original_settings.json"),
     [string]$KeystorePass = $(if ($env:SHARPHOME_KS_PASS) { $env:SHARPHOME_KS_PASS } else { "changeit_local_only" }),
-    [switch]$BuildOnly
+    [switch]$BuildOnly,
+    [switch]$Force
 )
 
 $ErrorActionPreference = "Stop"
@@ -72,6 +73,7 @@ Make-Png (Join-Path $resDir "ic_launcher.png") 96 96 "SH" 32
 Write-Host "=== [1] aapt2 compile & link ==="
 $resZip = Join-Path $build "res.zip"
 & "$bt\aapt2.exe" compile --dir (Join-Path $proj "res") -o $resZip
+if ($LASTEXITCODE -ne 0) { throw "aapt2 compile failed (exit=$LASTEXITCODE)" }
 $unsignedApk = Join-Path $build "unsigned.apk"
 & "$bt\aapt2.exe" link `
     -I $androidJar `
@@ -80,6 +82,7 @@ $unsignedApk = Join-Path $build "unsigned.apk"
     --java (Join-Path $build "gen") `
     -o $unsignedApk `
     $resZip
+if ($LASTEXITCODE -ne 0) { throw "aapt2 link failed (exit=$LASTEXITCODE)" }
 
 # 3. Compile Java (Java 8 bytecode for Android 6.0 API 23)
 Write-Host "=== [2] javac ==="
@@ -113,6 +116,7 @@ if ($LASTEXITCODE -ne 0) { throw "jar uf failed" }
 Write-Host "=== [5] zipalign ==="
 $alignedApk = Join-Path $build "aligned.apk"
 & "$bt\zipalign.exe" -f 4 $unsignedApk $alignedApk
+if ($LASTEXITCODE -ne 0) { throw "zipalign failed (exit=$LASTEXITCODE)" }
 
 # 7. Sign APK (v1 + v2 required for Android 6.0 compatibility)
 Write-Host "=== [6] apksigner (v1 + v2) ==="
@@ -120,11 +124,14 @@ $ks = Join-Path $proj "sharp_home.jks"
 if (-not (Test-Path $ks)) {
     & "$JdkPath\bin\keytool.exe" -genkeypair -v -keystore $ks -keyalg RSA -keysize 2048 -validity 10000 `
         -alias sharphome -storepass $KeystorePass -keypass $KeystorePass -dname "CN=SharpHome,O=Local,C=TW"
+    if ($LASTEXITCODE -ne 0) { throw "keytool failed (exit=$LASTEXITCODE)" }
 }
 $finalApk = Join-Path $proj "sharp_home.apk"
 & "$bt\apksigner.bat" sign --ks $ks --ks-key-alias sharphome --ks-pass "pass:$KeystorePass" --key-pass "pass:$KeystorePass" `
     --v1-signing-enabled true --v2-signing-enabled true --out $finalApk $alignedApk
+if ($LASTEXITCODE -ne 0) { throw "apksigner sign failed (exit=$LASTEXITCODE)" }
 & "$bt\apksigner.bat" verify $finalApk
+if ($LASTEXITCODE -ne 0) { throw "apksigner verify failed (exit=$LASTEXITCODE)" }
 Get-Item $finalApk | Select-Object Name, Length
 
 if ($BuildOnly -or -not $TvIp) {
@@ -141,6 +148,7 @@ if (-not (Test-Path $commonLib)) {
 }
 . $commonLib
 Connect-SharpTv -AdbPath $AdbPath -Dev $dev
+Assert-TargetDeviceCompatible -AdbPath $AdbPath -Dev $dev -Force:$Force
 
 # Capture pre-install original settings (including screen_off_timeout & sleep_timeout) BEFORE App starts
 Save-TvSettingsBackupIfMissing -AdbPath $AdbPath -Dev $dev -BackupPath $BackupPath

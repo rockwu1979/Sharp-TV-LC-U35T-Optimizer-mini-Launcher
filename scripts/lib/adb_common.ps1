@@ -103,6 +103,70 @@ function Test-BackupPreModifiedFields {
     return $suspects
 }
 
+function Test-ValidSettingKey {
+    param([AllowNull()][string]$FullKey)
+    if (-not $FullKey) { return $false }
+    return ($FullKey -match '^(global|system|secure)/[a-zA-Z0-9_]+$')
+}
+
+function Test-ValidPackageName {
+    param([AllowNull()][string]$PackageName)
+    if (-not $PackageName) { return $false }
+    return ($PackageName -match '^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+$')
+}
+
+function Test-ValidAppOpMode {
+    param([AllowNull()][string]$Mode)
+    if (-not $Mode) { return $false }
+    return ($Mode -match '^(allow|ignore|deny|default)$')
+}
+
+function Test-TargetDeviceCompatible {
+    <#
+    .SYNOPSIS
+        檢查目標裝置是否為本專案驗證機型（Sharp LC-U35T，Android 6.0.1 / API 23）。
+    #>
+    param(
+        [AllowNull()][string]$Model,
+        [AllowNull()][string]$SdkInt
+    )
+    $m = if ($Model) { $Model.Trim() } else { "" }
+    $s = if ($SdkInt) { $SdkInt.Trim() } else { "" }
+    $reasons = @()
+    if ($m -notmatch '(?i)LC-U35T') {
+        $reasons += "型號不符（偵測為 '$m'，預期 'LC-U35T'）"
+    }
+    if ($s -ne "23") {
+        $reasons += "Android API 不符（偵測為 API '$s'，預期 API 23 / Android 6.0.1）"
+    }
+    return [PSCustomObject]@{
+        Compatible = ($reasons.Count -eq 0)
+        Model      = $m
+        SdkInt     = $s
+        Reason     = ($reasons -join "；")
+    }
+}
+
+function Assert-TargetDeviceCompatible {
+    param(
+        [string]$AdbPath,
+        [string]$Dev,
+        [switch]$Force
+    )
+    $model = (Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $Dev -Cmd "getprop ro.product.model" -AllowError).Output.Trim()
+    $sdk   = (Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $Dev -Cmd "getprop ro.build.version.sdk" -AllowError).Output.Trim()
+    $chk = Test-TargetDeviceCompatible -Model $model -SdkInt $sdk
+    if (-not $chk.Compatible) {
+        if ($Force) {
+            Write-Warning "裝置相容性警告：$($chk.Reason)。已指定 -Force，繼續執行。"
+        } else {
+            throw "安全中止：$($chk.Reason)。本腳本針對 Sharp LC-U35T (Android 6.0.1 / API 23) 設計；若確認要套用於其他裝置，請加上 -Force 參數。"
+        }
+    } else {
+        Write-Host "  [OK] Target device verified: model=$($chk.Model), API=$($chk.SdkInt)"
+    }
+}
+
 function Connect-SharpTv {
     param([string]$AdbPath, [string]$Dev)
     Write-Host "Connecting to $Dev ..."
