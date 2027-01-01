@@ -127,5 +127,9 @@ Write-Host "=== [7] Installing to $dev ==="
 & $AdbPath connect $dev
 Start-Sleep -Seconds 1
 & $AdbPath -s $dev install -r $finalApk
-& $AdbPath -s $dev shell "am force-stop tw.rock.sharphome; am start -n tw.rock.sharphome/.MainActivity"
+& $AdbPath -s $dev shell "am force-stop tw.rock.sharphome"
+Start-Sleep -Seconds 1
+& $AdbPath -s $dev shell "settings put secure accessibility_enabled 0; settings put secure enabled_accessibility_services tw.rock.sharphome/tw.rock.sharphome.HomeGuardService; settings put secure accessibility_enabled 1"
+Start-Sleep -Seconds 1
+& $AdbPath -s $dev shell "am start -n tw.rock.sharphome/.MainActivity"
 Write-Host "=== INSTALL & LAUNCH DONE ==="

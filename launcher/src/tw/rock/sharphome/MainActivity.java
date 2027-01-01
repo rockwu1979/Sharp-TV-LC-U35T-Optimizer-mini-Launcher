@@ -717,6 +717,9 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean launchApp(String pkg) {
             try {
+                if ("jp.co.sharp.av.android.smartcentral".equals(pkg)) {
+                    HomeGuardService.markUserOpenedTv();
+                }
                 PackageManager pm = getPackageManager();
                 Intent intent = null;
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -801,11 +804,11 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersionLine() {
-            String ver = "1.2.2";
+            String ver = "1.3.5";
             try {
                 ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception ignored) {}
-            return "Sharp 精簡首頁 v" + ver + "（2026-12-30）";
+            return "Sharp 精簡首頁 v" + ver + "（2027-01-01）";
         }
     }
 }

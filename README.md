@@ -1,6 +1,6 @@
 # Sharp LC-U35T（Android TV 6.0.1）老舊智慧電視深度優化與精簡首頁指南
 
-這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp 精簡首頁（`tw.rock.sharphome` v1.3.4）」** 的實戰開源專案。
+這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp 精簡首頁（`tw.rock.sharphome` v1.3.5）」** 的實戰開源專案。
 
 所有調整皆在 **免 Root（Non-Root）** 環境下透過 ADB 完成，且 **100% 可逆**，隨時可透過 [scripts/99_restore_sharp_tv.ps1](scripts/99_restore_sharp_tv.ps1) 一鍵恢復原廠狀態。
 
@@ -10,9 +10,9 @@
 
 ## 實機畫面預覽
 
-| v1.3.4 最新版：超纖細暗色系右側一週天氣欄＋巨幅夜景視野 |
-| :---: |
-| ![Sharp 精簡首頁 v1.3.4 實機畫面](docs/screenshots/home_v134_live.png) |
+| v1.3.5 最新版（黃昏海面落日＋超纖細暗色系右側天氣欄） | 世界城市夜景（隨機免費圖庫） |
+| :---: | :---: |
+| ![Sharp 精簡首頁 v1.3.5 黃昏實機畫面](docs/screenshots/home_v135_sunset.png) | ![Sharp 精簡首頁夜景實機畫面](docs/screenshots/home_v134_live.png) |
 
 | 隨機免費圖庫（新加坡濱海夜景） | 一鍵清理背景程式（實測釋放 +169 MB RAM） |
 | :---: | :---: |
@@ -68,7 +68,7 @@
 | 使用者介面 → 卡片預覽 | **停用** | 大幅降低 1.31 GB RAM 滑動卡片時的記憶體尖峰與掉幀 |
 | 自動幀率切換 (AFR) | **關閉** | 避免換片黑屏閃爍與音畫同步異常 |
 
-### 階段四：打造並部署專屬「Sharp 精簡首頁」(`tw.rock.sharphome` v1.3.4)
+### 階段四：打造並部署專屬「Sharp 精簡首頁」(`tw.rock.sharphome` v1.3.5)
 
 專為老舊 Android TV 6.0.1 與 1.31 GB RAM 量身打造的 61 KB 極輕量首頁 App（[launcher/](launcher/)）：
 
@@ -90,8 +90,9 @@
   - **保護 1.31 GB RAM**：Java 端自動將高解析度原圖降採樣壓縮為 `1920×1080 JPEG` 並透過 `WebViewClient.shouldInterceptRequest` 本地串流，且自動只保留最新 10 張快取。
 - **零殘影遙控器操作**：專為 Android 6 / Mali GPU 拿掉 `filter: blur` 與按鈕 `transform/transition` 補間動畫，焦點改用固定原位高對比白框，左右快速連按零殘影。
 - **⚡ 一鍵清理背景程式**：Dock 最右側提供一鍵清理按鈕，透過標準 `KILL_BACKGROUND_PROCESSES` 安全釋放所有非核心背景 App 並即時刷新可用 RAM（實測釋放 `+169 MB`）。
-- **免 Root 預設首頁導向（零風險、100% 可逆）**：
-  - 內建 `BootReceiver`（開機自動進入精簡首頁）與超輕量 `HomeGuardService`（僅監聽原廠 `com.google.android.leanbacklauncher`，平常完全休眠 0% 負擔）。
+- **免 Root 開機／待機喚醒自動進入首頁＋Home 鍵導向（零風險、100% 可逆）**：
+  - 內建 `BootReceiver`（冷開機 0s / 5s / 9s 多段補切並開啟 25 秒保護視窗，防止 Sharp 原廠 `SmartCentralActivity` HDMI／傳統電視畫面後發蓋過首頁）。
+  - 內建超輕量 `HomeGuardService`（僅監聽原廠桌面與 Sharp 電視訊號源，平常看影片完全休眠 0% 負擔）：自動監聽遙控器電源開機待機喚醒（`ACTION_SCREEN_ON`）直接導回精簡首頁；當您在首頁**主動點選「電視 / 訊號源」**觀看 HDMI 或傳統電視時則會自動放行，絕不誤踢。
   - 在 App 內按返回鍵可 0 秒直接回到精簡首頁；按遙控器 Home 鍵約 5 秒後（Android 6 原生 `stopAppSwitches()` 保護期結束）自動導回精簡首頁。
 
 #### 遙控器操作一覽
@@ -125,6 +126,7 @@
 
 ## 版本更新紀錄（Changelog）
 
+- **v1.3.5**：修正 Sharp 電視冷重開機與遙控器待機喚醒後停留在 HDMI／傳統電視（`SmartCentralActivity`）畫面的問題；新增冷開機防蓋過保護視窗、`ACTION_SCREEN_ON` 待機喚醒自動回首頁、主動點選訊號源放行機制，並於建置腳本加入升級後自動重啟無障礙服務。
 - **v1.3.4**：右側一週天氣欄縮窄為 `98px` 超纖細修長直列並延伸至程式列上方，全面改採低調霧暗色系，釋放超過 85% 巨幅風景視野。
 - **v1.3.1**：新增遙控器數字鍵 `1`～`5` 快捷預覽五種天氣／時段情境、`0` 一鍵恢復自動模式。
 - **v1.3.0**：隨機免費圖庫擴充至數萬張高容量寬螢幕池（`ratios=landscape`），加入 24 張洗牌快取佇列與跨重開 200 張歷史去重機制，徹底解決重複抽圖與限流問題。
@@ -144,7 +146,7 @@ sharp-tv-optimizer/
 │   ├── 02_optimize_sharp_tv.ps1       # 系統底層效能優化
 │   ├── 03_enable_sharp_home.ps1       # 啟用開機與 Home 鍵首頁導向
 │   └── 99_restore_sharp_tv.ps1        # 100% 一鍵完整還原
-└── launcher/                          # Sharp 精簡首頁 v1.3.4 原始碼
+└── launcher/                          # Sharp 精簡首頁 v1.3.5 原始碼
     ├── AndroidManifest.xml
     ├── build_and_install.ps1          # 參數化純 CLI 一鍵建置安裝腳本
     ├── assets/                        # 前端介面與公開根憑證
