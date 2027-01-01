@@ -1,7 +1,8 @@
 ﻿<#
 .SYNOPSIS
     無須 Android Studio / Gradle，使用純 OpenJDK 17 + Android Build-Tools 34
-    一鍵編譯、v1+v2 簽名並安裝「Sharp 精簡首頁」至 Android TV 6.0.1。
+    一鍵編譯、v1+v2 簽名並安裝「Sharp Home」至 Android TV 6.0.1。
+    安裝並啟動 App 前會先備份原始系統設定（與 scripts/02、03 共用同一份 backup_original_settings.json）。
 .EXAMPLE
     .\build_and_install.ps1 -TvIp 192.168.1.100 -SdkPath "C:\Android\Sdk" -JdkPath "C:\Program Files\Java\jdk-17"
 .EXAMPLE
@@ -15,6 +16,7 @@ param(
     [string]$SdkPath = $env:ANDROID_HOME,
     [string]$BuildToolsVer = "34.0.0",
     [string]$PlatformVer = "android-34",
+    [string]$BackupPath = (Join-Path (Split-Path -Parent $PSScriptRoot) "scripts\backup_original_settings.json"),
     [string]$KeystorePass = $(if ($env:SHARPHOME_KS_PASS) { $env:SHARPHOME_KS_PASS } else { "changeit_local_only" }),
     [switch]$BuildOnly
 )
@@ -121,36 +123,49 @@ if ($BuildOnly -or -not $TvIp) {
     exit 0
 }
 
-# 8. Install & safely merge services on Sharp TV (never overwrites other enabled services)
+# 8. Backup original TV settings BEFORE installing/launching Sharp Home, then safely merge services
 $dev = "${TvIp}:${Port}"
-Write-Host "=== [7] Installing to $dev ==="
+Write-Host "=== [7] Backing up settings & installing to $dev ==="
 $commonLib = Join-Path (Split-Path -Parent $proj) "scripts\lib\adb_common.ps1"
-if (Test-Path $commonLib) {
-    . $commonLib
-    Connect-SharpTv -AdbPath $AdbPath -Dev $dev
-    $instOut = (& $AdbPath -s $dev install -r $finalApk 2>&1) -join "`n"
-    if ($LASTEXITCODE -ne 0 -or $instOut -notmatch "Success") { throw "APK install failed: $instOut" }
-    Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "am force-stop tw.rock.sharphome" | Out-Null
-    Start-Sleep -Seconds 1
-
-    $curA11y = Get-TvSetting -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_accessibility_services"
-    $newA11y = Test-ColonListAdd -CurrentValue $curA11y -Entry "tw.rock.sharphome/tw.rock.sharphome.HomeGuardService"
-    Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "accessibility_enabled" -Value "0"
-    Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_accessibility_services" -Value $newA11y
-    Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "accessibility_enabled" -Value "1"
-
-    $curNl = Get-TvSetting -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_notification_listeners"
-    $newNl = Test-ColonListAdd -CurrentValue $curNl -Entry "tw.rock.sharphome/tw.rock.sharphome.MediaBridgeService"
-    Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_notification_listeners" -Value $newNl
-
-    Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "appops set tw.rock.sharphome WRITE_SETTINGS allow" | Out-Null
-    Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm grant tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS" | Out-Null
-    Start-Sleep -Seconds 1
-    Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "am start -n tw.rock.sharphome/.MainActivity" | Out-Null
-} else {
-    & $AdbPath connect $dev
-    Start-Sleep -Seconds 1
-    & $AdbPath -s $dev install -r $finalApk
-    & $AdbPath -s $dev shell "am start -n tw.rock.sharphome/.MainActivity"
+if (-not (Test-Path $commonLib)) {
+    throw "找不到共用函式庫：$commonLib"
 }
+. $commonLib
+Connect-SharpTv -AdbPath $AdbPath -Dev $dev
+
+# Capture pre-install original settings (including screen_off_timeout & sleep_timeout) BEFORE App starts
+Save-TvSettingsBackupIfMissing -AdbPath $AdbPath -Dev $dev -BackupPath $BackupPath
+
+$prevPref = $ErrorActionPreference
+try {
+    $ErrorActionPreference = "Continue"
+    $instRaw = & $AdbPath -s $dev install -r $finalApk 2>&1
+    $instExit = $LASTEXITCODE
+} finally {
+    $ErrorActionPreference = $prevPref
+}
+$instOut = (($instRaw | ForEach-Object { $_.ToString() }) -join "`n").Trim()
+if ($instExit -ne 0 -or $instOut -notmatch "Success") { throw "APK install failed: $instOut" }
+
+Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "am force-stop tw.rock.sharphome" | Out-Null
+Start-Sleep -Seconds 1
+
+$curA11y = Get-TvSetting -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_accessibility_services"
+$newA11y = Test-ColonListAdd -CurrentValue $curA11y -Entry "tw.rock.sharphome/tw.rock.sharphome.HomeGuardService"
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "accessibility_enabled" -Value "0"
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_accessibility_services" -Value $newA11y
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "accessibility_enabled" -Value "1"
+
+$curNl = Get-TvSetting -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_notification_listeners"
+$newNl = Test-ColonListAdd -CurrentValue $curNl -Entry "tw.rock.sharphome/tw.rock.sharphome.MediaBridgeService"
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_notification_listeners" -Value $newNl
+
+Set-AppOpVerified -AdbPath $AdbPath -Dev $dev -Package "tw.rock.sharphome" -Op "WRITE_SETTINGS" -Mode "allow"
+Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm grant tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS" | Out-Null
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "screensaver_enabled" -Value "0"
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "sleep_timeout" -Value "-1"
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "system" -Key "screen_off_timeout" -Value "2147483647"
+Start-Sleep -Seconds 1
+Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "am start -n tw.rock.sharphome/.MainActivity" | Out-Null
 Write-Host "=== INSTALL & LAUNCH DONE ==="
+Write-Host "SECURITY REMINDER: 設定全部測試完成後，請至電視『設定 -> 開發人員選項』關閉網路偵錯 / USB 偵錯。"

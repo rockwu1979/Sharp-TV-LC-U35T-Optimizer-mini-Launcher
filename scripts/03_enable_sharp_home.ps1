@@ -39,8 +39,9 @@ $newNl = Test-ColonListAdd -CurrentValue $curNl -Entry $nlEntry
 Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_notification_listeners" -Value $newNl
 
 Write-Host "=== [3] Granting WRITE_SETTINGS & WRITE_SECURE_SETTINGS for auto power-off ==="
-Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "appops set tw.rock.sharphome WRITE_SETTINGS allow" | Out-Null
+Set-AppOpVerified -AdbPath $AdbPath -Dev $dev -Package "tw.rock.sharphome" -Op "WRITE_SETTINGS" -Mode "allow"
 Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm grant tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS" | Out-Null
+Write-Host "  [OK] granted WRITE_SECURE_SETTINGS (verified remote exit=0)"
 Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "screensaver_enabled" -Value "0"
 Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "sleep_timeout" -Value "-1"
 Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "system" -Key "screen_off_timeout" -Value "2147483647"

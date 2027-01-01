@@ -1,9 +1,9 @@
 ﻿<#
 .SYNOPSIS
     Sharp LC-U35T (Android TV 6.0.1 / MT5890) 系統底層最佳化腳本
-    - 修改前自動備份目前原值至 backup_original_settings.json（首次建立後保留不覆寫）
+    - 修改前自動備份目前原值至 backup_original_settings.json（首次建立後保留不覆寫，並偵測疑似已修改痕跡）
     - 若使用 -DisableWifi，先嚴格確認 ADB 連線目標 IP 確實綁定於有線網卡 eth0 (UP)，否則中止不修改
-    - 每項設定寫入後皆檢查退出碼並讀回驗證
+    - 每項設定、定位與 appops 寫入後皆檢查 Android 6 遠端退出碼並讀回驗證
 .EXAMPLE
     .\02_optimize_sharp_tv.ps1 -TvIp 192.168.1.100 -DisableWifi
 #>
@@ -72,25 +72,26 @@ foreach ($s in $settingsToApply) {
     }
 }
 
-Write-Host "=== [2] Disabling TV location providers (Android 6 -gps/-network syntax) ==="
-foreach ($locCmd in (Resolve-LocationCommands -TargetProvidersCsv "")) {
-    Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd $locCmd -AllowError | Out-Null
-}
-$locAfter = Get-TvSetting -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "location_providers_allowed"
-if ($null -ne $locAfter -and $locAfter -ne "") {
-    Write-Warning "location_providers_allowed 仍非空白：'$locAfter'"
+Write-Host "=== [2] Disabling TV location providers (Android 6 -gps/-network + readback) ==="
+try {
+    Set-LocationProvidersVerified -AdbPath $AdbPath -Dev $dev -TargetProvidersCsv ""
+} catch {
+    Write-Warning $_.Exception.Message
     $failed++
-} else {
-    Write-Host "  [OK] secure/location_providers_allowed cleared (verified empty)"
 }
 
-Write-Host "=== [3] Restricting idle background wake locks (reversible appops) ==="
+Write-Host "=== [3] Restricting idle background wake locks (verified appops) ==="
 foreach ($pkg in @("com.android.printspooler", "com.android.dreams.basic", "com.google.android.marvin.talkback")) {
-    $r = Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "appops set $pkg WAKE_LOCK ignore" -AllowError
-    if ($r.Success) {
-        Write-Host "  [OK] WAKE_LOCK ignore: $pkg"
-    } else {
-        Write-Warning "  [SKIP] $pkg => $($r.Output)"
+    $pkgCheck = Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm path $pkg" -AllowError
+    if ($pkgCheck.Output -notmatch "package:") {
+        Write-Host "  [SKIP] $pkg not installed on this device"
+        continue
+    }
+    try {
+        Set-AppOpVerified -AdbPath $AdbPath -Dev $dev -Package $pkg -Op "WAKE_LOCK" -Mode "ignore"
+    } catch {
+        Write-Warning $_.Exception.Message
+        $failed++
     }
 }
 

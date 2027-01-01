@@ -1,7 +1,8 @@
 ﻿<#
 .SYNOPSIS
     Sharp TV Optimizer 共用 ADB 工具函式庫
-    提供：嚴格錯誤檢查、設定讀寫驗證、冒號清單安全增刪、有線網路防呆驗證與原值備份。
+    提供：Android 6 遠端退出碼擷取、嚴格錯誤檢查、設定／定位／appops 讀寫驗證、
+          冒號清單安全增刪、有線網路防呆驗證與原值備份（含疑似已修改偵測）。
 #>
 
 function Test-ColonListAdd {
@@ -39,12 +40,67 @@ function Resolve-LocationCommands {
     return $cmds
 }
 
+function Test-LocationProvidersEqual {
+    param([AllowNull()][string]$ExpectedCsv, [AllowNull()][string]$ActualCsv)
+    $norm = {
+        param([string]$s)
+        if (-not $s -or $s.Trim() -eq "" -or $s.Trim() -eq "null") { return "" }
+        $list = @($s.Trim().Split(',') | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ -ne "" } | Sort-Object -Unique)
+        return ($list -join ',')
+    }
+    return (& $norm $ExpectedCsv) -eq (& $norm $ActualCsv)
+}
+
 function Test-IsWiredEthernetIp {
     param([string]$Eth0AddrOutput, [string]$TvIp)
     if (-not $Eth0AddrOutput -or -not $TvIp) { return $false }
     $isUp = ($Eth0AddrOutput -match '\bUP\b') -and ($Eth0AddrOutput -match 'state UP|LOWER_UP')
     $hasIp = $Eth0AddrOutput -match ("inet\s+" + [regex]::Escape($TvIp) + "/")
     return ($isUp -and $hasIp)
+}
+
+function Parse-AdbShellRcOutput {
+    <#
+    .SYNOPSIS
+        解析在 Android 6 (ADB shell v1) 中以 `; echo __ADB_RC=$?` 附加的遠端真實退出碼，
+        並將該標記行自輸出中剝除。
+    #>
+    param([AllowNull()][string]$RawText)
+    if ($null -eq $RawText) {
+        return [PSCustomObject]@{ RemoteExitCode = -1; CleanOutput = "" }
+    }
+    $lines = @($RawText -split "`r?`n")
+    $rc = -1
+    for ($i = $lines.Count - 1; $i -ge 0; $i--) {
+        if ($lines[$i].Trim() -match '^__ADB_RC=(\d+)$') {
+            $rc = [int]$matches[1]
+            $before = if ($i -gt 0) { $lines[0..($i - 1)] } else { @() }
+            $after  = if ($i -lt ($lines.Count - 1)) { $lines[($i + 1)..($lines.Count - 1)] } else { @() }
+            $clean = ((@($before) + @($after)) -join "`n").Trim()
+            return [PSCustomObject]@{ RemoteExitCode = $rc; CleanOutput = $clean }
+        }
+    }
+    return [PSCustomObject]@{ RemoteExitCode = -1; CleanOutput = $RawText.Trim() }
+}
+
+function Test-BackupPreModifiedFields {
+    <#
+    .SYNOPSIS
+        檢查備份快照中的設定是否已呈現典型優化或 Sharp Home 啟動後的痕跡（非原廠初始值）。
+    #>
+    param([hashtable]$SettingsMap)
+    $suspects = @()
+    if (-not $SettingsMap) { return $suspects }
+    if ($SettingsMap["global/window_animation_scale"] -eq "0.5") { $suspects += "global/window_animation_scale=0.5" }
+    if ($SettingsMap["global/transition_animation_scale"] -eq "0.5") { $suspects += "global/transition_animation_scale=0.5" }
+    if ($SettingsMap["system/screen_off_timeout"] -eq "2147483647") { $suspects += "system/screen_off_timeout=2147483647" }
+    if ($SettingsMap["secure/enabled_accessibility_services"] -and $SettingsMap["secure/enabled_accessibility_services"] -match "tw\.rock\.sharphome") {
+        $suspects += "secure/enabled_accessibility_services(contains tw.rock.sharphome)"
+    }
+    if ($SettingsMap["secure/enabled_notification_listeners"] -and $SettingsMap["secure/enabled_notification_listeners"] -match "tw\.rock\.sharphome") {
+        $suspects += "secure/enabled_notification_listeners(contains tw.rock.sharphome)"
+    }
+    return $suspects
 }
 
 function Connect-SharpTv {
@@ -79,29 +135,40 @@ function Connect-SharpTv {
 }
 
 function Invoke-AdbShellChecked {
+    <#
+    .SYNOPSIS
+        在 Android 6.0.1（adb shell v1 不回傳遠端退出碼）上透過 `; echo __ADB_RC=$?`
+        可靠取得真實遠端指令退出碼，並同步檢查 adb 本機退出碼與 Android 例外訊息。
+    #>
     param(
         [string]$AdbPath,
         [string]$Dev,
         [string]$Cmd,
         [switch]$AllowError
     )
+    $wrappedCmd = "$Cmd; echo __ADB_RC=`$?"
     $prevPref = $ErrorActionPreference
     try {
         $ErrorActionPreference = "Continue"
-        $raw = & $AdbPath -s $Dev shell $Cmd 2>&1
-        $exitCode = $LASTEXITCODE
+        $raw = & $AdbPath -s $Dev shell $wrappedCmd 2>&1
+        $adbExit = $LASTEXITCODE
     } finally {
         $ErrorActionPreference = $prevPref
     }
-    $text = (($raw | ForEach-Object { $_.ToString() }) -join "`n").Trim()
-    $hasErr = ($exitCode -ne 0) -or ($text -match "(?i)(SecurityException|Permission Denial|error:|device offline|device not found|not found)")
+    $rawText = (($raw | ForEach-Object { $_.ToString() }) -join "`n").Trim()
+    $parsed = Parse-AdbShellRcOutput -RawText $rawText
+    $text = $parsed.CleanOutput
+    $remoteExit = $parsed.RemoteExitCode
+
+    $hasErr = ($adbExit -ne 0) -or ($remoteExit -ne 0) -or ($text -match "(?i)(SecurityException|Permission Denial|error:|device offline|device not found|not found)")
     if ($hasErr -and -not $AllowError) {
-        throw "ADB 指令失敗 [$Cmd] (exit=$exitCode): $text"
+        throw "ADB 指令失敗 [$Cmd] (adbExit=$adbExit, remoteExit=$remoteExit): $text"
     }
     return [PSCustomObject]@{
-        Success  = (-not $hasErr)
-        ExitCode = $exitCode
-        Output   = $text
+        Success        = (-not $hasErr)
+        ExitCode       = $adbExit
+        RemoteExitCode = $remoteExit
+        Output         = $text
     }
 }
 
@@ -139,6 +206,48 @@ function Set-TvSettingVerified {
     Write-Host "  [OK] $Namespace/$Key = $Value (verified)"
 }
 
+function Set-LocationProvidersVerified {
+    param(
+        [string]$AdbPath,
+        [string]$Dev,
+        [AllowNull()][string]$TargetProvidersCsv
+    )
+    foreach ($locCmd in (Resolve-LocationCommands -TargetProvidersCsv $TargetProvidersCsv)) {
+        Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $Dev -Cmd $locCmd | Out-Null
+    }
+    $actual = Get-TvSetting -AdbPath $AdbPath -Dev $Dev -Namespace "secure" -Key "location_providers_allowed"
+    if (-not (Test-LocationProvidersEqual -ExpectedCsv $TargetProvidersCsv -ActualCsv $actual)) {
+        throw "驗證失敗：預期 secure/location_providers_allowed='$TargetProvidersCsv'，但讀回 '$actual'"
+    }
+    $disp = if ($actual) { $actual } else { "(empty)" }
+    Write-Host "  [OK] secure/location_providers_allowed = $disp (verified)"
+}
+
+function Set-AppOpVerified {
+    param(
+        [string]$AdbPath,
+        [string]$Dev,
+        [string]$Package,
+        [string]$Op,
+        [string]$Mode
+    )
+    Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $Dev -Cmd "appops set $Package $Op $Mode" | Out-Null
+    $getRes = Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $Dev -Cmd "appops get $Package $Op"
+    $actualMode = if ($getRes.Output -match ("(?i)" + [regex]::Escape($Op) + ":\s*(\w+)")) {
+        $matches[1].ToLowerInvariant()
+    } elseif ($getRes.Output -match "(?i)No operations") {
+        "default"
+    } else {
+        "unknown($($getRes.Output))"
+    }
+    $want = $Mode.ToLowerInvariant()
+    $ok = ($actualMode -eq $want) -or ($want -eq "default" -and ($actualMode -eq "allow" -or $actualMode -eq "default")) -or ($want -eq "allow" -and ($actualMode -eq "allow" -or $actualMode -eq "default"))
+    if (-not $ok) {
+        throw "驗證失敗：appops $Package $Op 預期 '$want'，但讀回 '$actualMode'"
+    }
+    Write-Host "  [OK] appops $Package $Op = $actualMode (verified)"
+}
+
 function Save-TvSettingsBackupIfMissing {
     param(
         [string]$AdbPath,
@@ -149,7 +258,7 @@ function Save-TvSettingsBackupIfMissing {
         Write-Host "Original settings backup already exists (preserved): $BackupPath"
         return
     }
-    Write-Host "Backing up original TV settings before any modification -> $BackupPath"
+    Write-Host "Backing up TV settings before any modification -> $BackupPath"
     $keys = @(
         @{ ns = "global"; key = "wifi_on" },
         @{ ns = "global"; key = "wifi_scan_always_enabled" },
@@ -177,19 +286,29 @@ function Save-TvSettingsBackupIfMissing {
         @{ ns = "secure"; key = "enabled_notification_listeners" }
     )
 
-    $snapshot = [ordered]@{
-        backedUpAt = (Get-Date).ToString("o")
-        device     = $Dev
-        settings   = [ordered]@{}
-        appops     = [ordered]@{}
-    }
+    $settingsMap = @{}
+    $orderedSettings = [ordered]@{}
     foreach ($k in $keys) {
         $val = Get-TvSetting -AdbPath $AdbPath -Dev $Dev -Namespace $k.ns -Key $k.key
-        $snapshot.settings["$($k.ns)/$($k.key)"] = $val
+        $fullKey = "$($k.ns)/$($k.key)"
+        $orderedSettings[$fullKey] = $val
+        $settingsMap[$fullKey] = $val
     }
+    $suspects = @(Test-BackupPreModifiedFields -SettingsMap $settingsMap)
+
+    $snapshot = [ordered]@{
+        backedUpAt           = (Get-Date).ToString("o")
+        device               = $Dev
+        suspectedPreModified = ($suspects.Count -gt 0)
+        suspectedFields      = $suspects
+        note                 = $(if ($suspects.Count -gt 0) { "非原廠值：建立備份時偵測到部分設定已被舊版腳本或 Sharp Home 修改，還原至出廠狀態請核對此檔或使用 99_restore_sharp_tv.ps1 -UseStockDefaults。" } else { "備份建立於乾淨未修改狀態。" })
+        settings             = $orderedSettings
+        appops               = [ordered]@{}
+    }
+
     foreach ($pkg in @("com.android.printspooler", "com.android.dreams.basic", "com.google.android.marvin.talkback")) {
         $res = Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $Dev -Cmd "appops get $pkg WAKE_LOCK" -AllowError
-        $mode = if ($res.Output -match "WAKE_LOCK:\s*(\w+)") { $matches[1] } else { "default" }
+        $mode = if ($res.Output -match "(?i)WAKE_LOCK:\s*(\w+)") { $matches[1].ToLowerInvariant() } else { "default" }
         $snapshot.appops[$pkg] = $mode
     }
 
@@ -197,5 +316,9 @@ function Save-TvSettingsBackupIfMissing {
     if ($parentDir) { New-Item -ItemType Directory -Force -Path $parentDir | Out-Null }
     $json = $snapshot | ConvertTo-Json -Depth 5
     [System.IO.File]::WriteAllText($BackupPath, $json, (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host "Backup saved successfully."
+    if ($suspects.Count -gt 0) {
+        Write-Warning "備份已存檔，但偵測到電視目前可能已套用過舊版優化或啟動過 Sharp Home（非原廠值）：$($suspects -join ', ')。請視需要手動核對 $BackupPath，或還原時加上 -UseStockDefaults。"
+    } else {
+        Write-Host "Backup saved cleanly (no pre-modification detected)."
+    }
 }
