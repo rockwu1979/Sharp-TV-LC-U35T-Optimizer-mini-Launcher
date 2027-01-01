@@ -46,6 +46,8 @@ foreach ($c in $restoreCmds) {
 Write-Host "Restoring stock Android TV Home Launcher..."
 & $AdbPath -s $dev shell "settings delete secure enabled_accessibility_services"
 & $AdbPath -s $dev shell "settings put secure accessibility_enabled 0"
+& $AdbPath -s $dev shell "settings put secure enabled_notification_listeners com.google.android.leanbacklauncher/.recommendations.NotificationsService"
+& $AdbPath -s $dev shell "settings put system screen_off_timeout 2147483647"
 
 Write-Host "Restoring appops..."
 foreach ($pkg in @("com.android.printspooler", "com.android.dreams.basic", "com.google.android.marvin.talkback")) {

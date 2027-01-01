@@ -17,9 +17,12 @@ $dev = "${TvIp}:${Port}"
 & $AdbPath connect $dev
 Start-Sleep -Seconds 1
 
-Write-Host "Enabling HomeGuardService for tw.rock.sharphome ..."
+Write-Host "Enabling HomeGuardService, MediaBridgeService & WRITE_SETTINGS for tw.rock.sharphome ..."
 & $AdbPath -s $dev shell "settings put secure enabled_accessibility_services tw.rock.sharphome/tw.rock.sharphome.HomeGuardService"
 & $AdbPath -s $dev shell "settings put secure accessibility_enabled 1"
+& $AdbPath -s $dev shell "settings put secure enabled_notification_listeners com.google.android.leanbacklauncher/.recommendations.NotificationsService:tw.rock.sharphome/tw.rock.sharphome.MediaBridgeService"
+& $AdbPath -s $dev shell "appops set tw.rock.sharphome WRITE_SETTINGS allow"
+& $AdbPath -s $dev shell "settings put system screen_off_timeout 2147483647"
 & $AdbPath -s $dev shell "am start -n tw.rock.sharphome/.MainActivity"
 
-Write-Host "Done! Sharp 精簡首頁 is now active on boot and HOME key."
+Write-Host "Done! Sharp Home is now active on boot, standby wake, HOME key, media card & auto power-off."

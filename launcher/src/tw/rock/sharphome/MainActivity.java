@@ -2,6 +2,7 @@ package tw.rock.sharphome;
 
 import android.app.Activity;
 import android.app.ActivityManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -11,13 +12,23 @@ import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.media.AudioManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Process;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -82,6 +93,29 @@ public class MainActivity extends Activity {
     private static final String PREFS_NAME = "sharphome_prefs";
     private static final String KEY_RECENT_IDS = "recent_wall_ids";
 
+    private MediaSessionManager mediaSessionManager;
+    private MediaSessionManager.OnActiveSessionsChangedListener sessionsListener;
+    private MediaController activeMediaController;
+    private MediaController.Callback mediaCallback;
+    private volatile String activeMediaPkg = "";
+    private volatile boolean activeMediaPlaying = false;
+    private volatile String lastMediaArtKey = "";
+    private volatile long mediaArtVersion = 0L;
+    private volatile String cachedNowPlayingJson = "{\"active\":false}";
+    private volatile long lastAutoResumeTryMs = 0L;
+    private volatile boolean inPhotoFrameMode = false;
+    private volatile boolean returningToPhotoFrame = false;
+    private AudioManager audioManager;
+    private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private boolean mediaPushScheduled = false;
+    private final Runnable mediaPushRunnable = new Runnable() {
+        @Override
+        public void run() {
+            mediaPushScheduled = false;
+            pushMediaStateToWebNow();
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -122,6 +156,8 @@ public class MainActivity extends Activity {
 
         setContentView(webView);
         webView.loadUrl("file:///android_asset/index.html");
+        restoreSystemScreenTimeout();
+        initMediaMonitor();
     }
 
     private WebResourceResponse serveLocalBg(String filename) {
@@ -130,7 +166,7 @@ public class MainActivity extends Activity {
         }
         try {
             File f = new File(getCacheDir(), filename);
-            if (f.exists() && f.length() > 10240) {
+            if (f.exists() && f.length() > 512) {
                 return new WebResourceResponse("image/jpeg", null, new FileInputStream(f));
             }
         } catch (Exception e) {
@@ -179,9 +215,9 @@ public class MainActivity extends Activity {
                     ((HttpsURLConnection) conn).setSSLSocketFactory(customSocketFactory);
                 }
                 conn.setInstanceFollowRedirects(false);
-                conn.setConnectTimeout(10000);
-                conn.setReadTimeout(12000);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 6.0.1; SharpTV) SharpHome/1.2");
+                conn.setConnectTimeout(6000);
+                conn.setReadTimeout(8000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 6.0.1; SharpTV) SharpHome/1.6");
                 int code = conn.getResponseCode();
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     String loc = conn.getHeaderField("Location");
@@ -220,9 +256,9 @@ public class MainActivity extends Activity {
                     ((HttpsURLConnection) conn).setSSLSocketFactory(customSocketFactory);
                 }
                 conn.setInstanceFollowRedirects(false);
-                conn.setConnectTimeout(10000);
-                conn.setReadTimeout(18000);
-                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 6.0.1; SharpTV) SharpHome/1.2");
+                conn.setConnectTimeout(6000);
+                conn.setReadTimeout(8000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 6.0.1; SharpTV) SharpHome/1.6");
                 int code = conn.getResponseCode();
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     String loc = conn.getHeaderField("Location");
@@ -272,7 +308,7 @@ public class MainActivity extends Activity {
             if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false;
 
             boolean isJpeg = "image/jpeg".equalsIgnoreCase(bounds.outMimeType);
-            if (isJpeg && bounds.outWidth <= 1920 && bounds.outHeight <= 1080 && rawFile.length() <= 1200000) {
+            if (isJpeg && bounds.outWidth <= 1920 && bounds.outHeight <= 1080 && rawFile.length() <= 2200000) {
                 if (target.exists()) target.delete();
                 return rawFile.renameTo(target);
             }
@@ -418,13 +454,386 @@ public class MainActivity extends Activity {
         return 0;
     }
 
+    // =========================================================================
+    // MediaSession Monitor (Spotify / SmartTube Background Playback Card)
+    // =========================================================================
+    private void initMediaMonitor() {
+        try {
+            audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            mediaSessionManager = (MediaSessionManager) getSystemService(Context.MEDIA_SESSION_SERVICE);
+            if (mediaSessionManager == null) return;
+            ComponentName listenerComp = new ComponentName(this, MediaBridgeService.class);
+            sessionsListener = new MediaSessionManager.OnActiveSessionsChangedListener() {
+                @Override
+                public void onActiveSessionsChanged(List<MediaController> controllers) {
+                    updateBestMediaController(controllers);
+                }
+            };
+            mediaSessionManager.addOnActiveSessionsChangedListener(sessionsListener, listenerComp);
+            refreshActiveMediaSessions();
+        } catch (SecurityException se) {
+            Log.w(TAG, "MediaSession monitor not authorized yet (NotificationListener missing)");
+        } catch (Exception e) {
+            Log.e(TAG, "initMediaMonitor failed", e);
+        }
+    }
+
+    private void refreshActiveMediaSessions() {
+        try {
+            if (mediaSessionManager == null) return;
+            ComponentName listenerComp = new ComponentName(this, MediaBridgeService.class);
+            List<MediaController> list = mediaSessionManager.getActiveSessions(listenerComp);
+            updateBestMediaController(list);
+        } catch (Exception ignored) {}
+    }
+
+    private void updateBestMediaController(List<MediaController> controllers) {
+        MediaController chosen = null;
+        if (controllers != null) {
+            // Pass 1: prefer actively playing or buffering session
+            for (MediaController mc : controllers) {
+                if (mc == null || getPackageName().equals(mc.getPackageName())) continue;
+                PlaybackState ps = mc.getPlaybackState();
+                if (ps != null && (ps.getState() == PlaybackState.STATE_PLAYING
+                        || ps.getState() == PlaybackState.STATE_BUFFERING)) {
+                    chosen = mc;
+                    break;
+                }
+            }
+            // Pass 2: fallback to paused session that has valid metadata (title / displayTitle)
+            if (chosen == null) {
+                for (MediaController mc : controllers) {
+                    if (mc == null || getPackageName().equals(mc.getPackageName())) continue;
+                    PlaybackState ps = mc.getPlaybackState();
+                    MediaMetadata mm = mc.getMetadata();
+                    if (ps != null && ps.getState() == PlaybackState.STATE_PAUSED
+                            && extractMediaTitle(mm) != null) {
+                        chosen = mc;
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (activeMediaController != null && mediaCallback != null) {
+            try { activeMediaController.unregisterCallback(mediaCallback); } catch (Exception ignored) {}
+        }
+        activeMediaController = chosen;
+        if (activeMediaController != null) {
+            mediaCallback = new MediaController.Callback() {
+                @Override
+                public void onPlaybackStateChanged(PlaybackState state) {
+                    pushMediaStateToWeb();
+                }
+
+                @Override
+                public void onMetadataChanged(MediaMetadata metadata) {
+                    pushMediaStateToWeb();
+                }
+
+                @Override
+                public void onSessionDestroyed() {
+                    refreshActiveMediaSessions();
+                }
+            };
+            try {
+                activeMediaController.registerCallback(mediaCallback);
+            } catch (Exception ignored) {}
+        }
+        pushMediaStateToWeb();
+    }
+
+    private String friendlyMediaAppName(String pkg) {
+        if (pkg == null) return "媒體播放";
+        if (pkg.contains("spotify")) return "Spotify";
+        if (pkg.contains("smarttube")) return "SmartTube";
+        if (pkg.contains("youtube")) return "YouTube";
+        if (pkg.contains("netflix")) return "Netflix";
+        try {
+            PackageManager pm = getPackageManager();
+            ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+            CharSequence l = pm.getApplicationLabel(ai);
+            if (l != null && l.length() > 0) return l.toString();
+        } catch (Exception ignored) {}
+        return "媒體播放";
+    }
+
+    private void pushMediaStateToWeb() {
+        if (mediaPushScheduled) return;
+        mediaPushScheduled = true;
+        uiHandler.postDelayed(mediaPushRunnable, 220L);
+    }
+
+    private String extractMediaTitle(MediaMetadata mm) {
+        if (mm == null) return null;
+        String t = mm.getString(MediaMetadata.METADATA_KEY_TITLE);
+        if (t == null || t.trim().isEmpty()) t = mm.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+        if ((t == null || t.trim().isEmpty()) && mm.getDescription() != null && mm.getDescription().getTitle() != null) {
+            t = mm.getDescription().getTitle().toString();
+        }
+        return (t != null && !t.trim().isEmpty()) ? t.trim() : null;
+    }
+
+    private String extractMediaArtist(MediaMetadata mm) {
+        if (mm == null) return "";
+        String a = mm.getString(MediaMetadata.METADATA_KEY_ARTIST);
+        if (a == null || a.trim().isEmpty()) a = mm.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+        if (a == null || a.trim().isEmpty()) a = mm.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST);
+        if ((a == null || a.trim().isEmpty()) && mm.getDescription() != null && mm.getDescription().getSubtitle() != null) {
+            a = mm.getDescription().getSubtitle().toString();
+        }
+        return a != null ? a.trim() : "";
+    }
+
+    private void pushMediaStateToWebNow() {
+        try {
+            MediaController mc = activeMediaController;
+            if (mc == null) {
+                activeMediaPkg = "";
+                activeMediaPlaying = false;
+                cachedNowPlayingJson = "{\"active\":false}";
+                emitNowPlayingToJs();
+                return;
+            }
+            PlaybackState ps = mc.getPlaybackState();
+            MediaMetadata mm = mc.getMetadata();
+            int st = (ps != null) ? ps.getState() : PlaybackState.STATE_NONE;
+            boolean isPlaying = (st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING);
+            boolean isPaused = (st == PlaybackState.STATE_PAUSED);
+
+            String title = extractMediaTitle(mm);
+            if (title == null || (!isPlaying && !isPaused)) {
+                activeMediaPkg = "";
+                activeMediaPlaying = false;
+                cachedNowPlayingJson = "{\"active\":false}";
+                emitNowPlayingToJs();
+                return;
+            }
+
+            String artist = extractMediaArtist(mm);
+            String album = (mm != null) ? mm.getString(MediaMetadata.METADATA_KEY_ALBUM) : "";
+            long duration = (mm != null) ? mm.getLong(MediaMetadata.METADATA_KEY_DURATION) : 0L;
+            long pos = (ps != null) ? ps.getPosition() : 0L;
+            long lastPosUpdate = (ps != null) ? ps.getLastPositionUpdateTime() : 0L;
+            float speed = (ps != null && isPlaying) ? ps.getPlaybackSpeed() : 0f;
+            if (isPlaying && lastPosUpdate > 0 && speed > 0f) {
+                long elapsed = Math.max(0L, SystemClock.elapsedRealtime() - lastPosUpdate);
+                pos = pos + (long) (elapsed * speed);
+                if (duration > 0 && pos > duration) pos = duration;
+            }
+
+            String pkg = mc.getPackageName();
+            activeMediaPkg = pkg != null ? pkg : "";
+
+            // Detect Spotify TV ghost-playing bug (MediaSession says PLAYING with pos > 3s after TvCoreView stole AudioFocus,
+            // but AudioFlinger has 0 active music tracks -> silent). Do not interfere with normal initial buffering (pos <= 3s).
+            boolean audioActive = (audioManager == null) || audioManager.isMusicActive();
+            boolean actuallyPlaying = isPlaying && (audioActive || st == PlaybackState.STATE_BUFFERING || pos <= 3000L);
+            if (st == PlaybackState.STATE_PLAYING && !audioActive && pos > 3000L) {
+                long nowMs = SystemClock.elapsedRealtime();
+                if (nowMs - lastAutoResumeTryMs > 4000L) {
+                    lastAutoResumeTryMs = nowMs;
+                    Log.i(TAG, "Detected silent ghost-playing state for " + activeMediaPkg + " -> auto-sending play()");
+                    try {
+                        mc.getTransportControls().play();
+                    } catch (Exception ignored) {}
+                    uiHandler.postDelayed(new Runnable() {
+                        @Override
+                        public void run() {
+                            pushMediaStateToWebNow();
+                        }
+                    }, 1500L);
+                }
+            }
+            activeMediaPlaying = actuallyPlaying;
+
+            // Check & cache album art / video thumbnail asynchronously when track changes
+            String artUri = null;
+            Bitmap artBmp = null;
+            if (mm != null) {
+                artBmp = mm.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+                if (artBmp == null) artBmp = mm.getBitmap(MediaMetadata.METADATA_KEY_ART);
+                if (artBmp == null) artBmp = mm.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+                if (artBmp == null && mm.getDescription() != null) artBmp = mm.getDescription().getIconBitmap();
+
+                artUri = mm.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI);
+                if (artUri == null) artUri = mm.getString(MediaMetadata.METADATA_KEY_ART_URI);
+                if (artUri == null) artUri = mm.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI);
+                if (artUri == null && mm.getDescription() != null && mm.getDescription().getIconUri() != null) {
+                    artUri = mm.getDescription().getIconUri().toString();
+                }
+            }
+            String trackKey = pkg + "|" + title + "|" + (artist != null ? artist : "") + "|" + (artUri != null ? artUri : "");
+            if (!trackKey.equals(lastMediaArtKey)) {
+                lastMediaArtKey = trackKey;
+                saveMediaArtAsync(artBmp, artUri, trackKey);
+            }
+
+            JSONObject o = new JSONObject();
+            o.put("active", true);
+            o.put("pkg", activeMediaPkg);
+            o.put("appName", friendlyMediaAppName(activeMediaPkg));
+            o.put("playing", actuallyPlaying);
+            o.put("title", title);
+            o.put("artist", artist != null ? artist : "");
+            o.put("album", album != null ? album : "");
+            o.put("durationMs", Math.max(0L, duration));
+            o.put("positionMs", Math.max(0L, pos));
+            o.put("ts", System.currentTimeMillis());
+            File artFile = new File(getCacheDir(), "media_art.jpg");
+            if (mediaArtVersion > 0 && artFile.exists() && artFile.length() > 512) {
+                o.put("artUrl", "https://" + LOCAL_BG_HOST + "/media_art.jpg?v=" + mediaArtVersion);
+            } else {
+                o.put("artUrl", "");
+            }
+            cachedNowPlayingJson = o.toString();
+            emitNowPlayingToJs();
+        } catch (Exception e) {
+            Log.e(TAG, "pushMediaStateToWeb error", e);
+        }
+    }
+
+    private void saveMediaArtAsync(final Bitmap bmp, final String artUri, final String trackKey) {
+        final File target = new File(getCacheDir(), "media_art.jpg");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                boolean saved = false;
+                try {
+                    Bitmap src = bmp;
+                    if (src == null && artUri != null && (artUri.startsWith("http://") || artUri.startsWith("https://"))) {
+                        src = downloadSmallBitmap(artUri);
+                    }
+                    if (src != null) {
+                        int sz = 180;
+                        Bitmap scaled = Bitmap.createScaledBitmap(src, sz, sz, true);
+                        File tmp = new File(getCacheDir(), "media_art.jpg.tmp");
+                        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+                            scaled.compress(Bitmap.CompressFormat.JPEG, 86, fos);
+                            fos.flush();
+                        }
+                        if (scaled != src) scaled.recycle();
+                        if (bmp == null && src != null) src.recycle();
+                        if (tmp.length() > 512) {
+                            if (target.exists()) target.delete();
+                            saved = tmp.renameTo(target);
+                        } else {
+                            tmp.delete();
+                        }
+                    }
+                } catch (Throwable t) {
+                    Log.w(TAG, "saveMediaArtAsync failed: " + t.getMessage());
+                }
+                if (saved && trackKey.equals(lastMediaArtKey)) {
+                    mediaArtVersion = System.currentTimeMillis();
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            pushMediaStateToWeb();
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private Bitmap downloadSmallBitmap(String imgUrl) {
+        for (int attempt = 0; attempt < 2; attempt++) {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL(imgUrl);
+                conn = (HttpURLConnection) url.openConnection();
+                if (conn instanceof HttpsURLConnection && attempt == 0 && customSocketFactory != null) {
+                    ((HttpsURLConnection) conn).setSSLSocketFactory(customSocketFactory);
+                }
+                conn.setConnectTimeout(8000);
+                conn.setReadTimeout(8000);
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 6.0.1; SharpTV)");
+                if (conn.getResponseCode() == 200) {
+                    try (InputStream is = conn.getInputStream()) {
+                        return BitmapFactory.decodeStream(is);
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }
+        return null;
+    }
+
+    private void emitNowPlayingToJs() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "if(window.onMediaState)window.onMediaState(" + JSONObject.quote(cachedNowPlayingJson) + ");", null);
+                }
+            }
+        });
+    }
+
+    private void releaseMediaMonitor() {
+        uiHandler.removeCallbacks(mediaPushRunnable);
+        mediaPushScheduled = false;
+        if (activeMediaController != null && mediaCallback != null) {
+            try { activeMediaController.unregisterCallback(mediaCallback); } catch (Exception ignored) {}
+            activeMediaController = null;
+        }
+        if (mediaSessionManager != null && sessionsListener != null) {
+            try { mediaSessionManager.removeOnActiveSessionsChangedListener(sessionsListener); } catch (Exception ignored) {}
+            sessionsListener = null;
+        }
+    }
+
+    private void restoreSystemScreenTimeout() {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(this)) {
+                Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, Integer.MAX_VALUE);
+            }
+        } catch (Exception ignored) {}
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
+        restoreSystemScreenTimeout();
+        refreshActiveMediaSessions();
         if (webView != null) {
             webView.onResume();
-            webView.evaluateJavascript("if(window.onHomeResume)window.onHomeResume();", null);
+            if (returningToPhotoFrame) {
+                returningToPhotoFrame = false;
+                applyPhotoFrameWindowFlags(true, lastFrameBrightnessPct);
+                webView.evaluateJavascript("if(window.onHomeResume)window.onHomeResume(true);", null);
+            } else {
+                webView.evaluateJavascript("if(window.onHomeResume)window.onHomeResume(false);", null);
+            }
         }
+    }
+
+    private volatile int lastFrameBrightnessPct = 20;
+    private volatile String lastOfflineBgName = "";
+
+    private void applyPhotoFrameWindowFlags(final boolean enabled, final int brightnessPct) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    WindowManager.LayoutParams lp = getWindow().getAttributes();
+                    if (enabled) {
+                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        float b = Math.max(0.05f, Math.min(1.0f, brightnessPct / 100.0f));
+                        lp.screenBrightness = b;
+                    } else {
+                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        lp.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE;
+                    }
+                    getWindow().setAttributes(lp);
+                } catch (Exception ignored) {}
+            }
+        });
     }
 
     @Override
@@ -438,6 +847,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        releaseMediaMonitor();
         bgExecutor.shutdownNow();
         super.onDestroy();
     }
@@ -468,6 +878,11 @@ public class MainActivity extends Activity {
                 case KeyEvent.KEYCODE_NUMPAD_4: key = "NUM4"; break;
                 case KeyEvent.KEYCODE_5:
                 case KeyEvent.KEYCODE_NUMPAD_5: key = "NUM5"; break;
+                case KeyEvent.KEYCODE_9:
+                case KeyEvent.KEYCODE_NUMPAD_9: key = "NUM9"; break;
+                case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: key = "MEDIA_TOGGLE"; break;
+                case KeyEvent.KEYCODE_MEDIA_NEXT: key = "MEDIA_NEXT"; break;
+                case KeyEvent.KEYCODE_MEDIA_PREVIOUS: key = "MEDIA_PREV"; break;
                 default: break;
             }
             if (key != null && webView != null) {
@@ -480,8 +895,11 @@ public class MainActivity extends Activity {
                     || c == KeyEvent.KEYCODE_DPAD_UP || c == KeyEvent.KEYCODE_DPAD_DOWN
                     || c == KeyEvent.KEYCODE_DPAD_CENTER || c == KeyEvent.KEYCODE_ENTER
                     || c == KeyEvent.KEYCODE_BACK || c == KeyEvent.KEYCODE_MENU
+                    || c == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE || c == KeyEvent.KEYCODE_MEDIA_NEXT
+                    || c == KeyEvent.KEYCODE_MEDIA_PREVIOUS
                     || (c >= KeyEvent.KEYCODE_0 && c <= KeyEvent.KEYCODE_5)
-                    || (c >= KeyEvent.KEYCODE_NUMPAD_0 && c <= KeyEvent.KEYCODE_NUMPAD_5)) {
+                    || (c >= KeyEvent.KEYCODE_NUMPAD_0 && c <= KeyEvent.KEYCODE_NUMPAD_5)
+                    || c == KeyEvent.KEYCODE_9 || c == KeyEvent.KEYCODE_NUMPAD_9) {
                 return true;
             }
         }
@@ -530,6 +948,7 @@ public class MainActivity extends Activity {
             bgExecutor.execute(new Runnable() {
                 @Override
                 public void run() {
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
                     try {
                         LinkedList<String[]> pool = queryPools.get(query);
                         if (pool == null) {
@@ -558,7 +977,11 @@ public class MainActivity extends Activity {
                                 String id = item.optString("id", "").replaceAll("[^a-zA-Z0-9]", "");
                                 String path = item.optString("path", "");
                                 long fsize = item.optLong("file_size", 0);
-                                if (id.isEmpty() || path.isEmpty() || fsize > 6500000) continue;
+                                int dimX = item.optInt("dimension_x", 0);
+                                long maxSize = activeMediaPlaying ? 2200000L : 4200000L;
+                                if (id.isEmpty() || path.isEmpty() || fsize > maxSize) continue;
+                                // Prefer native 1080p images while audio is playing to avoid CPU decode spikes
+                                if (activeMediaPlaying && dimX > 2200) continue;
                                 if (!recentWallIds.contains(id)) {
                                     fresh.add(new String[] { id, path });
                                 } else {
@@ -618,6 +1041,46 @@ public class MainActivity extends Activity {
             });
         }
 
+        // Offline fallback: rotate through already-cached 1080p wallpapers on disk if network is down
+        @JavascriptInterface
+        public void loadOfflineCachedBackground(final int reqToken) {
+            bgExecutor.execute(new Runnable() {
+                @Override
+                public void run() {
+                    Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND);
+                    try {
+                        File[] files = getCacheDir().listFiles();
+                        List<File> bgs = new ArrayList<>();
+                        if (files != null) {
+                            for (File f : files) {
+                                if (f.isFile() && f.getName().startsWith("bg_")
+                                        && f.getName().endsWith(".jpg") && f.length() > 10240) {
+                                    bgs.add(f);
+                                }
+                            }
+                        }
+                        if (bgs.isEmpty()) {
+                            notifyBgError(reqToken);
+                            return;
+                        }
+                        List<File> candidates = new ArrayList<>();
+                        for (File f : bgs) {
+                            if (!f.getName().equals(lastOfflineBgName)) {
+                                candidates.add(f);
+                            }
+                        }
+                        if (candidates.isEmpty()) candidates = bgs;
+                        File pick = candidates.get(random.nextInt(candidates.size()));
+                        lastOfflineBgName = pick.getName();
+                        notifyBgLoaded("https://" + LOCAL_BG_HOST + "/" + pick.getName(),
+                                "🖼️ 本機快取風景（離線輪播）", reqToken);
+                    } catch (Exception e) {
+                        notifyBgError(reqToken);
+                    }
+                }
+            });
+        }
+
         private void notifyBgLoaded(final String localUrl, final String label, final int reqToken) {
             runOnUiThread(new Runnable() {
                 @Override
@@ -643,9 +1106,29 @@ public class MainActivity extends Activity {
             });
         }
 
-        // One-click kill all non-core background apps to free TV RAM
+        // One-click kill all non-core background apps (and stop/clear any active media card) to free TV RAM
         @JavascriptInterface
         public void killBackgroundApps() {
+            // Stop & clear any active background music/video player card immediately
+            try {
+                MediaController mc = activeMediaController;
+                if (mc != null) {
+                    try { mc.getTransportControls().pause(); } catch (Exception ignored) {}
+                    try { mc.getTransportControls().stop(); } catch (Exception ignored) {}
+                }
+                if (activeMediaController != null && mediaCallback != null) {
+                    try { activeMediaController.unregisterCallback(mediaCallback); } catch (Exception ignored) {}
+                }
+                activeMediaController = null;
+                activeMediaPkg = "";
+                activeMediaPlaying = false;
+                lastMediaArtKey = "";
+                mediaArtVersion = 0L;
+                cachedNowPlayingJson = "{\"active\":false}";
+                new File(getCacheDir(), "media_art.jpg").delete();
+                emitNowPlayingToJs();
+            } catch (Exception ignored) {}
+
             new Thread(new Runnable() {
                 @Override
                 public void run() {
@@ -714,9 +1197,45 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        private void stopOtherActiveMedia(String targetPkg) {
+            try {
+                MediaController mc = activeMediaController;
+                String prevPkg = activeMediaPkg;
+                if (prevPkg == null || prevPkg.isEmpty() || prevPkg.equals(targetPkg)) {
+                    return;
+                }
+                Log.i(TAG, "Switching from media app " + prevPkg + " to " + targetPkg + " -> stopping background playback");
+                if (mc != null) {
+                    try { mc.getTransportControls().pause(); } catch (Exception ignored) {}
+                    try { mc.getTransportControls().stop(); } catch (Exception ignored) {}
+                }
+                activeMediaPlaying = false;
+                activeMediaPkg = "";
+                cachedNowPlayingJson = "{\"active\":false}";
+                emitNowPlayingToJs();
+                // Clean up background media process slightly after pause/stop if it lingers
+                final String pkgToStop = prevPkg;
+                uiHandler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        try {
+                            ActivityManager am = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+                            if (am != null && !pkgToStop.equals(targetPkg)) {
+                                am.killBackgroundProcesses(pkgToStop);
+                            }
+                        } catch (Exception ignored) {}
+                    }
+                }, 400L);
+            } catch (Exception e) {
+                Log.w(TAG, "stopOtherActiveMedia error", e);
+            }
+        }
+
         @JavascriptInterface
         public boolean launchApp(String pkg) {
             try {
+                // Auto-stop background Spotify/SmartTube when opening a DIFFERENT app
+                stopOtherActiveMedia(pkg);
                 if ("jp.co.sharp.av.android.smartcentral".equals(pkg)) {
                     HomeGuardService.markUserOpenedTv();
                 }
@@ -803,12 +1322,226 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public String getNowPlayingJson() {
+            return cachedNowPlayingJson;
+        }
+
+        @JavascriptInterface
+        public void mediaPlayPause() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (activeMediaController == null) return;
+                        PlaybackState ps = activeMediaController.getPlaybackState();
+                        boolean statePlaying = ps != null && (ps.getState() == PlaybackState.STATE_PLAYING
+                                || ps.getState() == PlaybackState.STATE_BUFFERING);
+                        boolean audioActive = (audioManager == null) || audioManager.isMusicActive();
+                        // If Spotify is stuck in silent ghost-playing (state=PLAYING but audio silent), send play() to wake it up!
+                        if (statePlaying && audioActive) {
+                            activeMediaController.getTransportControls().pause();
+                        } else {
+                            activeMediaController.getTransportControls().play();
+                        }
+                        uiHandler.postDelayed(new Runnable() {
+                            @Override
+                            public void run() {
+                                pushMediaStateToWebNow();
+                            }
+                        }, 800L);
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void mediaNext() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (activeMediaController != null) {
+                            activeMediaController.getTransportControls().skipToNext();
+                        }
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void mediaPrev() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        if (activeMediaController != null) {
+                            activeMediaController.getTransportControls().skipToPrevious();
+                        }
+                    } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void mediaOpenApp() {
+            if (activeMediaPkg != null && !activeMediaPkg.isEmpty()) {
+                launchApp(activeMediaPkg);
+            }
+        }
+
+        @JavascriptInterface
+        public void enterPhotoFrameMode(final int brightnessPct, final boolean autoPlaySpotify) {
+            inPhotoFrameMode = true;
+            lastFrameBrightnessPct = brightnessPct;
+            applyPhotoFrameWindowFlags(true, brightnessPct);
+            Log.i(TAG, "Entering Photo Frame mode (brightness=" + brightnessPct + "%, autoSpotify=" + autoPlaySpotify + ")");
+
+            if (!autoPlaySpotify) {
+                return;
+            }
+
+            // Check if any music is already playing; if not, auto-start Spotify and return to Photo Frame
+            boolean musicPlayingNow = (audioManager != null && audioManager.isMusicActive()) || activeMediaPlaying;
+            if (musicPlayingNow) {
+                Log.i(TAG, "Photo Frame: music already playing, keeping current audio.");
+                return;
+            }
+
+            // Step 1: If Spotify already has a paused session, try resuming seamlessly first
+            MediaController mc = activeMediaController;
+            if (mc != null && mc.getPackageName() != null && mc.getPackageName().contains("spotify")) {
+                Log.i(TAG, "Photo Frame: trying seamless resume on existing Spotify session");
+                try { mc.getTransportControls().play(); } catch (Exception ignored) {}
+                uiHandler.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!inPhotoFrameMode) return;
+                        boolean nowPlaying = (audioManager != null && audioManager.isMusicActive());
+                        if (!nowPlaying) {
+                            launchSpotifyAutoPlayAndReturn();
+                        }
+                    }
+                }, 2500L);
+            } else {
+                launchSpotifyAutoPlayAndReturn();
+            }
+        }
+
+        private void bringBackToPhotoFrame() {
+            if (!returningToPhotoFrame) return;
+            Log.i(TAG, "Photo Frame: bringing Sharp Home back to foreground");
+            if (!HomeGuardService.bringSharpHomeToFront("photo_frame_return")) {
+                try {
+                    Intent back = new Intent(MainActivity.this, MainActivity.class);
+                    back.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                            | Intent.FLAG_ACTIVITY_CLEAR_TOP
+                            | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    startActivity(back);
+                } catch (Exception e) {
+                    Log.e(TAG, "Return to Sharp Home failed", e);
+                }
+            }
+        }
+
+        private void launchSpotifyAutoPlayAndReturn() {
+            if (!inPhotoFrameMode) return;
+            Log.i(TAG, "Photo Frame: no audio playing -> auto-starting Spotify & waiting for playback before returning");
+            returningToPhotoFrame = true;
+            try {
+                Intent playIntent = new Intent(Intent.ACTION_VIEW,
+                        Uri.parse("spotify:playlist:37i9dQZF1DX4WYpdgoIcn6:play"));
+                playIntent.setPackage("com.spotify.tv.android");
+                playIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(playIntent);
+
+                final long startMs = SystemClock.elapsedRealtime();
+                final Runnable pollReturn = new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!returningToPhotoFrame) return;
+                        long elapsed = SystemClock.elapsedRealtime() - startMs;
+                        boolean playing = (audioManager != null && audioManager.isMusicActive());
+                        // Wait until Spotify actually starts outputting audio (at least 3s elapsed), or timeout at 18s
+                        if ((playing && elapsed >= 3000L) || elapsed >= 18000L) {
+                            Log.i(TAG, "Photo Frame return check: playing=" + playing + " elapsed=" + elapsed + "ms");
+                            // Wait 1.5s for audio stream to stabilize, then pull Sharp Home to front (+1.5s safety retry)
+                            uiHandler.postDelayed(new Runnable() {
+                                @Override
+                                public void run() {
+                                    bringBackToPhotoFrame();
+                                }
+                            }, 1500L);
+                            uiHandler.postDelayed(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (returningToPhotoFrame) bringBackToPhotoFrame();
+                                }
+                            }, 3200L);
+                        } else {
+                            uiHandler.postDelayed(this, 1200L);
+                        }
+                    }
+                };
+                uiHandler.postDelayed(pollReturn, 2500L);
+            } catch (Exception e) {
+                returningToPhotoFrame = false;
+                Log.w(TAG, "Auto-start Spotify failed", e);
+            }
+        }
+
+        @JavascriptInterface
+        public void exitPhotoFrameMode() {
+            restoreSystemScreenTimeout();
+            if (!inPhotoFrameMode && !returningToPhotoFrame) return;
+            inPhotoFrameMode = false;
+            returningToPhotoFrame = false;
+            applyPhotoFrameWindowFlags(false, 100);
+            Log.i(TAG, "Exited Photo Frame mode (brightness restored 100%)");
+        }
+
+        @JavascriptInterface
+        public void triggerAutoPowerOff() {
+            Log.i(TAG, "Auto Power-Off triggered -> stopping media & putting TV to sleep");
+            inPhotoFrameMode = false;
+            returningToPhotoFrame = false;
+            // Stop any active media playback & background apps cleanly
+            killBackgroundApps();
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                        WindowManager.LayoutParams lp = getWindow().getAttributes();
+                        lp.screenBrightness = 0.0f;
+                        getWindow().setAttributes(lp);
+                    } catch (Exception ignored) {}
+                    try {
+                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(MainActivity.this)) {
+                            // Set minimum 10s hardware screen-off timeout so PowerManager puts TV into true Standby
+                            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, 10000);
+                            Log.i(TAG, "SCREEN_OFF_TIMEOUT set to 10000ms for hardware standby");
+                        } else {
+                            Log.w(TAG, "WRITE_SETTINGS not granted; using black-screen sleep fallback");
+                        }
+                    } catch (Exception e) {
+                        Log.w(TAG, "triggerAutoPowerOff timeout write error", e);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void cancelAutoPowerOff() {
+            restoreSystemScreenTimeout();
+        }
+
+        @JavascriptInterface
         public String getAppVersionLine() {
-            String ver = "1.3.5";
+            String ver = "1.6.1";
             try {
                 ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception ignored) {}
-            return "Sharp 精簡首頁 v" + ver + "（2027-01-01）";
+            return "Sharp Home v" + ver + "（2027-01-01）";
         }
     }
 }

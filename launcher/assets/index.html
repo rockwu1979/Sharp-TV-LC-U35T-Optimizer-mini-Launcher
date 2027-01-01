@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-<title>Sharp 精簡首頁</title>
+<title>Sharp Home</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   html, body {
@@ -47,13 +47,75 @@
     display: flex; flex-direction: column; justify-content: space-between;
   }
 
-  /* MAIN AREA: Top-Left Clock + Full-Height Right Weather Column down to Dock */
+  /* MAIN AREA: Left Column (Top Clock + Bottom-Left Mini Media Card) + Right Weather Column */
   .main-area {
     flex: 1; min-height: 0;
     display: flex; justify-content: space-between; align-items: stretch; gap: 16px;
     margin-bottom: 10px;
   }
-  .clock-block { display: flex; flex-direction: column; align-self: flex-start; }
+  .left-main-col {
+    display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start;
+    height: 100%;
+  }
+  .clock-block { display: flex; flex-direction: column; }
+
+  /* Embedded Mini Media Player Card (Spotify / SmartTube Background Playback, Muted Dark Palette) */
+  .media-card {
+    display: none;
+    width: 284px;
+    background: rgba(5, 8, 15, 0.72);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    border-radius: 13px;
+    padding: 9px 11px 8px;
+    flex-direction: column; gap: 7px;
+  }
+  .media-card.active { display: flex; }
+  .media-card.zone-focused { border-color: rgba(255, 255, 255, 0.36); }
+  .media-top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .media-art {
+    width: 54px; height: 54px; border-radius: 8px; flex-shrink: 0;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .media-art img { width: 100%; height: 100%; object-fit: cover; display: none; }
+  .media-art img.loaded { display: block; }
+  .media-art-fallback { color: #64748b; display: flex; align-items: center; justify-content: center; }
+  .media-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .media-source {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 9.5px; color: #94a3b8; letter-spacing: 0.3px;
+  }
+  .media-dot { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; flex-shrink: 0; }
+  .media-dot.paused { background: #64748b; }
+  .media-title {
+    font-size: 12.5px; font-weight: 700; color: #f1f5f9;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .media-sub {
+    font-size: 10px; color: #94a3b8;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .media-prog-wrap { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+  .media-prog-track {
+    flex: 1; height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); overflow: hidden;
+  }
+  .media-prog-fill { height: 100%; width: 0%; background: #22c55e; }
+  .media-time { font-size: 8.5px; color: #94a3b8; white-space: nowrap; }
+  .media-controls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .media-btn {
+    height: 26px; border-radius: 7px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 2px solid transparent;
+    color: #cbd5e1; font-size: 10px; font-weight: 600;
+    display: flex; align-items: center; justify-content: center; gap: 3px;
+  }
+  .media-btn.focused {
+    border-color: #ffffff;
+    background: rgba(255, 255, 255, 0.24);
+    color: #ffffff;
+  }
   .clock-main { display: flex; align-items: baseline; gap: 7px; }
   .time-hm {
     font-size: 58px; font-weight: 700; letter-spacing: 1px; line-height: 0.98;
@@ -208,6 +270,63 @@
     color: #fff; padding: 7px 14px; border-radius: 999px; font-size: 12px;
     z-index: 50; display: none;
   }
+
+  /* Photo Frame Mode: dynamic brightness dimming overlay + hide dock & focus borders */
+  .frame-dimmer {
+    position: fixed; inset: 0; z-index: 40; pointer-events: none;
+    background: rgba(0, 0, 0, 0.80);
+    display: none;
+  }
+  body.photo-frame .frame-dimmer { display: block; }
+  body.photo-frame .dock { display: none; }
+  body.photo-frame .footer-left { opacity: 0.55; }
+  body.photo-frame .media-controls { display: none; }
+  body.photo-frame .media-card { width: 256px; padding: 8px 10px; }
+  body.photo-frame .main-area { margin-bottom: 6px; }
+
+  /* Full-Black Standby Overlay when Auto Power-Off fires */
+  .sleep-curtain {
+    position: fixed; inset: 0; z-index: 90;
+    background: #000000;
+    display: none; align-items: center; justify-content: center;
+    color: rgba(148, 163, 184, 0.25); font-size: 11px; letter-spacing: 1px;
+  }
+  body.sleep-mode .sleep-curtain { display: flex; }
+
+  /* Sharp Home Settings Modal (Muted Dark Palette, zero ghosting) */
+  .settings-box {
+    width: 600px;
+    background: #0b1322; border: 1px solid rgba(255, 255, 255, 0.18);
+    border-radius: 16px; padding: 18px 22px;
+    display: flex; flex-direction: column; gap: 11px;
+  }
+  .settings-list { display: flex; flex-direction: column; gap: 7px; }
+  .set-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 2px solid transparent;
+    border-radius: 10px;
+    padding: 9px 14px;
+  }
+  .set-row.focused {
+    border-color: #ffffff;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .set-label { display: flex; flex-direction: column; gap: 2px; }
+  .set-title { font-size: 13px; font-weight: 600; color: #f1f5f9; }
+  .set-desc { font-size: 10px; color: #94a3b8; }
+  .set-val {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12.5px; font-weight: 700; color: #e2e8f0;
+    background: rgba(5, 8, 15, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 8px; padding: 5px 11px; min-width: 118px; justify-content: space-between;
+  }
+  .set-arrow { color: #93c5fd; font-size: 10px; }
+  .set-action-val {
+    font-size: 11.5px; font-weight: 600; color: #93c5fd;
+    padding: 4px 10px; border-radius: 8px; background: rgba(59, 130, 246, 0.18);
+  }
 </style>
 </head>
 <body>
@@ -217,18 +336,49 @@
 <div class="bg-scrim"></div>
 
 <div class="container">
-  <!-- MAIN AREA: Top-Left Clock + Right Full-Height Weather Column -->
+  <!-- MAIN AREA: Left Column (Clock + Embedded Media Card) + Right Weather Column -->
   <div class="main-area">
-    <div class="clock-block">
-      <div class="clock-main">
-        <div class="time-hm" id="clockHm">--:--</div>
-        <div class="time-sec" id="clockSec">00</div>
+    <div class="left-main-col">
+      <div class="clock-block">
+        <div class="clock-main">
+          <div class="time-hm" id="clockHm">--:--</div>
+          <div class="time-sec" id="clockSec">00</div>
+        </div>
+        <div class="date-line" id="dateText">載入時間中…</div>
+        <div class="status-line">
+          <span class="dot-online"></span>
+          <span>Sharp LC-U35T</span>
+          <span id="memText"></span>
+        </div>
       </div>
-      <div class="date-line" id="dateText">載入時間中…</div>
-      <div class="status-line">
-        <span class="dot-online"></span>
-        <span>Sharp LC-U35T</span>
-        <span id="memText"></span>
+
+      <div class="media-card" id="mediaCard">
+        <div class="media-top">
+          <div class="media-art">
+            <img id="mediaArtImg" alt="" />
+            <div class="media-art-fallback" id="mediaArtFallback">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+            </div>
+          </div>
+          <div class="media-meta">
+            <div class="media-source">
+              <span class="media-dot" id="mediaDot"></span>
+              <span id="mediaSource">Spotify・播放中</span>
+            </div>
+            <div class="media-title" id="mediaTitle">--</div>
+            <div class="media-sub" id="mediaSub">--</div>
+            <div class="media-prog-wrap">
+              <div class="media-prog-track"><div class="media-prog-fill" id="mediaProgFill"></div></div>
+              <span class="media-time" id="mediaTime">0:00 / 0:00</span>
+            </div>
+          </div>
+        </div>
+        <div class="media-controls" id="mediaControls">
+          <div class="media-btn" data-mi="0">⏮ 上一首</div>
+          <div class="media-btn" data-mi="1" id="mediaPlayBtn">⏸ 暫停</div>
+          <div class="media-btn" data-mi="2">⏭ 下一首</div>
+          <div class="media-btn" data-mi="3">↗ 全螢幕</div>
+        </div>
       </div>
     </div>
 
@@ -252,19 +402,33 @@
     <div class="dock-wrap">
       <div class="dock" id="dock"></div>
       <div class="footer-bar">
-        <span class="footer-left">◀ ▶ 選擇　● 開啟　▲ 更新天氣　▼ 隨機換背景</span>
+        <span class="footer-left" id="hintLeft">◀ ▶ 選擇　● 開啟　▲ 更新天氣　▼ 隨機換背景</span>
         <span class="footer-center" id="sceneTag">🌏 正在從免費圖庫隨機載入背景…</span>
-        <span class="ver-text" id="verBar">Sharp 精簡首頁 v1.3.5（2027-01-01）</span>
+        <span class="ver-text" id="verBar">Sharp Home v1.6.1（2027-01-01）</span>
       </div>
     </div>
   </div>
 </div>
+
+<!-- Dynamic Brightness Dimming Overlay for Photo Frame Mode -->
+<div class="frame-dimmer" id="frameDimmer"></div>
+
+<!-- Full-Black Auto Power-Off Standby Curtain -->
+<div class="sleep-curtain" id="sleepCurtain">進入省電待機關機中…（按任意鍵喚醒）</div>
 
 <!-- All Apps Modal -->
 <div class="modal-backdrop" id="appsModal">
   <div class="modal-box">
     <div class="modal-title">所有應用程式 <span>◀ ▶ ▲ ▼ 選擇・確定開啟・返回關閉</span></div>
     <div class="apps-grid" id="appsGrid"></div>
+  </div>
+</div>
+
+<!-- Sharp Home Settings Modal -->
+<div class="modal-backdrop" id="settingsModal">
+  <div class="settings-box">
+    <div class="modal-title">Sharp Home 設定 <span>▲ ▼ 選擇項目・◀ ▶ 調整數值・返回儲存關閉</span></div>
+    <div class="settings-list" id="settingsList"></div>
   </div>
 </div>
 
@@ -379,9 +543,9 @@
       action: function() { openAllApps(); }
     },
     {
-      id: 'settings', label: '系統設定', bg: 'linear-gradient(135deg,#475569,#1e293b)',
+      id: 'settings', label: 'Sharp 設定', bg: 'linear-gradient(135deg,#475569,#1e293b)',
       svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
-      action: function() { if (window.TvBridge) TvBridge.openSettings(); }
+      action: function() { openSettingsModal(); }
     },
     {
       id: 'cleanbg', label: '清理背景程式', bg: 'linear-gradient(135deg,#10b981,#0f766e)',
@@ -390,12 +554,85 @@
     }
   ];
 
+  var SETTINGS_KEY = 'sharp_home_settings_v1';
+  var userSettings = {
+    photoFrameMin: 5,       // 預設 5 分鐘進入電子相框模式 (0=關閉)
+    autoPowerOffMin: 30,    // 預設 30 分鐘自動關機進入待機 (0=關閉)
+    frameBrightness: 20,    // 預設 20% 電子相框畫面亮度
+    frameIntervalSec: 30,   // 預設 30 秒變換背景圖
+    autoSpotify: true       // 預設無音樂時自動播 Spotify
+  };
+  var SETTINGS_SCHEMA = [
+    {
+      key: 'photoFrameMin', title: '自動進入電子相框時間', desc: '無操作達此時間後自動隱藏程式列並調暗畫面',
+      options: [0, 1, 3, 5, 10, 15, 30],
+      fmt: function(v) { return v === 0 ? '關閉' : (v + ' 分鐘'); }
+    },
+    {
+      key: 'autoPowerOffMin', title: '自動關機（省電待機）時間', desc: '在 Sharp Home 連續無操作達此時間後停止音樂並關閉螢幕',
+      options: [0, 10, 15, 30, 45, 60, 90, 120],
+      fmt: function(v) { return v === 0 ? '關閉' : (v + ' 分鐘'); }
+    },
+    {
+      key: 'frameBrightness', title: '電子相框畫面亮度', desc: '進入電子相框模式後的螢幕亮度百分比',
+      options: [10, 20, 30, 40, 50, 70, 100],
+      fmt: function(v) { return v + '%'; }
+    },
+    {
+      key: 'frameIntervalSec', title: '電子相框換圖間隔', desc: '電子相框模式下自動切換隨機風景圖的頻率',
+      options: [15, 30, 60, 180],
+      fmt: function(v) { return v < 60 ? (v + ' 秒') : ((v / 60) + ' 分鐘'); }
+    },
+    {
+      key: 'autoSpotify', title: '相框無音樂時自動播 Spotify', desc: '進入電子相框時若未播放音樂，自動啟動 Spotify 放鬆歌單',
+      options: [true, false],
+      fmt: function(v) { return v ? '開啟' : '關閉'; }
+    },
+    {
+      action: 'previewFrame', title: '立即預覽電子相框模式', desc: '套用目前亮度與間隔設定立刻進入電子相框',
+      btnText: '立即預覽'
+    },
+    {
+      action: 'tvSettings', title: '開啟電視系統設定', desc: '前往 Sharp Android TV 原廠系統設定頁面',
+      btnText: '開啟設定 ↗'
+    }
+  ];
+
+  function loadUserSettings() {
+    try {
+      var raw = localStorage.getItem(SETTINGS_KEY);
+      if (raw) {
+        var obj = JSON.parse(raw);
+        for (var k in userSettings) {
+          if (obj.hasOwnProperty(k)) userSettings[k] = obj[k];
+        }
+      }
+    } catch (e) {}
+  }
+
+  function saveUserSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(userSettings)); } catch (e) {}
+  }
+
   var focusIdx = 0;
+  var focusZone = 'dock'; // 'dock' | 'media'
+  var mediaFocusIdx = 1;  // default on Play/Pause button
+  var mediaState = { active: false, playing: false, durationMs: 0, positionMs: 0, ts: 0 };
   var modalOpen = false;
   var modalApps = [];
   var modalIdx = 0;
+  var settingsOpen = false;
+  var settingsIdx = 0;
   var clockTimer = null;
   var bgTimer = null;
+  var idleTimer = null;
+  var powerOffTimer = null;
+  var powerOffWarnTimer = null;
+  var powerOffCountdown = 0;
+  var isPhotoFrame = false;
+  var isSleepMode = false;
+  var isForeground = true;
+  var NORMAL_BG_MS = 3 * 60 * 1000;   // 3 minutes normal slideshow
   var lastWeatherFetch = 0;
   var currentWeatherCode = 0;
   var retryCount = 0;
@@ -403,7 +640,7 @@
   var activeSceneKey = '';
   var lastQueryIdx = -1;
   var bgReqToken = 0;
-  var isFallbackTry = false;
+  var bgFallbackStage = 0; // 0=wallhaven, 1=pexels, 2=offline local cache
   var manualSceneOverride = null;
   var SCENE_ORDER = [null, 'night', 'rain', 'sunrise', 'sunset', 'day'];
 
@@ -460,7 +697,7 @@
 
     bgReqToken++;
     var token = bgReqToken;
-    isFallbackTry = false;
+    bgFallbackStage = 0;
 
     if (manualToast) {
       showToast(sc.icon + ' 隨機抓取「' + picked.label + '」中…', 2500);
@@ -495,13 +732,21 @@
 
   window.onBgError = function(token) {
     if (token !== bgReqToken) return;
-    // Seamless fallback to curated Pexels backups if Wallhaven is momentarily busy/offline
-    if (!isFallbackTry) {
-      isFallbackTry = true;
+    // Stage 1: fallback to curated Pexels backups
+    if (bgFallbackStage === 0) {
+      bgFallbackStage = 1;
       var sc = RANDOM_SCENES[activeSceneKey] || RANDOM_SCENES.night;
       if (sc.fallback && sc.fallback.length > 0 && window.TvBridge && TvBridge.loadBackgroundImage) {
         var fb = sc.fallback[Math.floor(Math.random() * sc.fallback.length)];
         TvBridge.loadBackgroundImage(fb.id, fb.url, sc.icon + ' ' + fb.label + '（備援圖庫）', token);
+        return;
+      }
+    }
+    // Stage 2: offline fallback -> rotate local cached 1080p wallpapers seamlessly
+    if (bgFallbackStage <= 1) {
+      bgFallbackStage = 2;
+      if (window.TvBridge && TvBridge.loadOfflineCachedBackground) {
+        TvBridge.loadOfflineCachedBackground(token);
         return;
       }
     }
@@ -546,12 +791,233 @@
     return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 64 64"><path d="M18 38h30a10 10 0 0 0 1-20 14 14 0 0 0-28-3 11 11 0 0 0-3 23z" fill="#94a3b8"/><polygon points="34,38 25,51 32,51 29,60 41,46 34,46" fill="#fbbf24"/></svg>';
   }
 
+  function fmtMs(ms) {
+    var sec = Math.max(0, Math.floor((ms || 0) / 1000));
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return m + ':' + (s < 10 ? '0' + s : s);
+  }
+
+  function updateMediaProgressTick() {
+    if (!mediaState || !mediaState.active) return;
+    var dur = mediaState.durationMs || 0;
+    var pos = mediaState.positionMs || 0;
+    if (mediaState.playing && mediaState.ts > 0) {
+      pos += (Date.now() - mediaState.ts);
+    }
+    if (dur > 0 && pos > dur) pos = dur;
+    var pct = dur > 0 ? Math.min(100, Math.round((pos / dur) * 1000) / 10) : 0;
+    document.getElementById('mediaProgFill').style.width = pct + '%';
+    document.getElementById('mediaTime').textContent = fmtMs(pos) + (dur > 0 ? (' / ' + fmtMs(dur)) : '');
+  }
+
+  function updateFocusVisuals() {
+    var dockBtns = document.querySelectorAll('#dock .app-btn');
+    for (var i = 0; i < dockBtns.length; i++) {
+      if (focusZone === 'dock' && i === focusIdx) dockBtns[i].classList.add('focused');
+      else dockBtns[i].classList.remove('focused');
+    }
+    var card = document.getElementById('mediaCard');
+    var mBtns = document.querySelectorAll('#mediaControls .media-btn');
+    if (focusZone === 'media' && mediaState.active) {
+      card.classList.add('zone-focused');
+    } else {
+      card.classList.remove('zone-focused');
+    }
+    for (var j = 0; j < mBtns.length; j++) {
+      if (focusZone === 'media' && mediaState.active && j === mediaFocusIdx) mBtns[j].classList.add('focused');
+      else mBtns[j].classList.remove('focused');
+    }
+  }
+
+  function applyFrameDimmerStyle() {
+    var b = Math.max(10, Math.min(100, userSettings.frameBrightness || 20));
+    var alpha = Math.max(0, Math.min(0.95, (100 - b) / 100));
+    var el = document.getElementById('frameDimmer');
+    if (el) el.style.background = 'rgba(0, 0, 0, ' + alpha.toFixed(2) + ')';
+  }
+
+  function updateHintText() {
+    var hint = document.getElementById('hintLeft');
+    if (isPhotoFrame) {
+      var intText = userSettings.frameIntervalSec < 60
+        ? (userSettings.frameIntervalSec + '秒')
+        : ((userSettings.frameIntervalSec / 60) + '分');
+      var offText = userSettings.autoPowerOffMin > 0 ? ('・' + userSettings.autoPowerOffMin + '分關機') : '';
+      hint.textContent = '🖼️ 電子相框（亮度 ' + userSettings.frameBrightness + '%・' + intText + '換圖' + offText + '・按任意鍵返回）';
+    } else if (mediaState && mediaState.active) {
+      hint.textContent = '◀ ▶ 選擇　● 開啟　▲ 控制音樂　▼ 隨機換背景';
+    } else {
+      hint.textContent = '◀ ▶ 選擇　● 開啟　▲ 更新天氣　▼ 隨機換背景';
+    }
+  }
+
+  function clearPowerOffTimers() {
+    if (powerOffTimer) { clearTimeout(powerOffTimer); powerOffTimer = null; }
+    if (powerOffWarnTimer) { clearInterval(powerOffWarnTimer); powerOffWarnTimer = null; }
+    powerOffCountdown = 0;
+  }
+
+  function resetPowerOffTimer() {
+    clearPowerOffTimers();
+    if (!isForeground || isSleepMode || modalOpen || settingsOpen) return;
+    if (!userSettings.autoPowerOffMin || userSettings.autoPowerOffMin <= 0) return;
+
+    var totalMs = userSettings.autoPowerOffMin * 60 * 1000;
+    var warnBeforeMs = 15000;
+    var waitMs = Math.max(1000, totalMs - warnBeforeMs);
+
+    powerOffTimer = setTimeout(function() {
+      powerOffCountdown = 15;
+      showToast('🌙 即將於 ' + powerOffCountdown + ' 秒後自動關機（按任意鍵取消）', 2000);
+      powerOffWarnTimer = setInterval(function() {
+        powerOffCountdown--;
+        if (powerOffCountdown <= 0) {
+          clearPowerOffTimers();
+          triggerSleepShutdown();
+        } else {
+          showToast('🌙 即將於 ' + powerOffCountdown + ' 秒後自動關機（按任意鍵取消）', 1500);
+        }
+      }, 1000);
+    }, waitMs);
+  }
+
+  function triggerSleepShutdown() {
+    isSleepMode = true;
+    isPhotoFrame = false;
+    document.body.classList.remove('photo-frame');
+    document.body.classList.add('sleep-mode');
+    stopTimers();
+    if (window.TvBridge && TvBridge.triggerAutoPowerOff) {
+      TvBridge.triggerAutoPowerOff();
+    }
+  }
+
+  function wakeFromSleepMode() {
+    if (!isSleepMode) return;
+    isSleepMode = false;
+    document.body.classList.remove('sleep-mode');
+    if (window.TvBridge && TvBridge.cancelAutoPowerOff) {
+      TvBridge.cancelAutoPowerOff();
+    }
+    updateHintText();
+    startTimers();
+  }
+
+  function resetIdleTimer() {
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    if (!isForeground || isPhotoFrame || isSleepMode || modalOpen || settingsOpen) return;
+    if (!userSettings.photoFrameMin || userSettings.photoFrameMin <= 0) return;
+    idleTimer = setTimeout(function() {
+      enterPhotoFrame();
+    }, userSettings.photoFrameMin * 60 * 1000);
+  }
+
+  function enterPhotoFrame() {
+    if (isPhotoFrame) return;
+    if (modalOpen) closeAllApps();
+    if (settingsOpen) closeSettingsModal();
+    isPhotoFrame = true;
+    focusZone = 'dock';
+    applyFrameDimmerStyle();
+    document.body.classList.add('photo-frame');
+    updateHintText();
+    updateFocusVisuals();
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    restartBgTimer();
+    if (window.TvBridge && TvBridge.enterPhotoFrameMode) {
+      TvBridge.enterPhotoFrameMode(userSettings.frameBrightness, !!userSettings.autoSpotify);
+    }
+  }
+
+  function exitPhotoFrame() {
+    if (!isPhotoFrame) return;
+    isPhotoFrame = false;
+    document.body.classList.remove('photo-frame');
+    updateHintText();
+    updateFocusVisuals();
+    restartBgTimer();
+    if (window.TvBridge && TvBridge.exitPhotoFrameMode) {
+      TvBridge.exitPhotoFrameMode();
+    }
+    resetIdleTimer();
+    resetPowerOffTimer();
+  }
+
+  window.onMediaState = function(jsonStr) {
+    try {
+      var st = JSON.parse(jsonStr);
+      mediaState = st || { active: false };
+      var card = document.getElementById('mediaCard');
+      if (!mediaState.active) {
+        card.classList.remove('active');
+        if (focusZone === 'media') focusZone = 'dock';
+        updateHintText();
+        updateFocusVisuals();
+        return;
+      }
+      card.classList.add('active');
+      updateHintText();
+      var isTube = (mediaState.pkg && mediaState.pkg.indexOf('smarttube') !== -1);
+      var accent = isTube ? '#ef4444' : '#22c55e';
+      var dot = document.getElementById('mediaDot');
+      if (mediaState.playing) {
+        dot.classList.remove('paused');
+        dot.style.background = accent;
+      } else {
+        dot.classList.add('paused');
+        dot.style.background = '#64748b';
+      }
+      document.getElementById('mediaProgFill').style.background = accent;
+      document.getElementById('mediaSource').textContent =
+        (mediaState.appName || '媒體') + '・' + (mediaState.playing ? '播放中' : '已暫停');
+      document.getElementById('mediaTitle').textContent = mediaState.title || '--';
+      var sub = mediaState.artist || '';
+      if (mediaState.album && mediaState.album !== mediaState.artist) {
+        sub = sub ? (sub + ' · ' + mediaState.album) : mediaState.album;
+      }
+      document.getElementById('mediaSub').textContent = sub || '背景播放中';
+      document.getElementById('mediaPlayBtn').textContent = mediaState.playing ? '⏸ 暫停' : '▶ 播放';
+
+      var artImg = document.getElementById('mediaArtImg');
+      var artFb = document.getElementById('mediaArtFallback');
+      if (mediaState.artUrl) {
+        if (artImg.getAttribute('data-src') !== mediaState.artUrl) {
+          artImg.setAttribute('data-src', mediaState.artUrl);
+          artImg.onload = function() {
+            artImg.classList.add('loaded');
+            artFb.style.display = 'none';
+          };
+          artImg.onerror = function() {
+            artImg.classList.remove('loaded');
+            artFb.style.display = 'flex';
+          };
+          artImg.src = mediaState.artUrl;
+        }
+      } else {
+        artImg.classList.remove('loaded');
+        artFb.style.display = 'flex';
+      }
+      updateMediaProgressTick();
+      updateFocusVisuals();
+    } catch (e) {}
+  };
+
+  function triggerMediaBtn(idx) {
+    if (!window.TvBridge) return;
+    if (idx === 0) TvBridge.mediaPrev();
+    else if (idx === 1) TvBridge.mediaPlayPause();
+    else if (idx === 2) TvBridge.mediaNext();
+    else if (idx === 3) TvBridge.mediaOpenApp();
+  }
+
   function updateClock() {
     var now = new Date();
     document.getElementById('clockHm').textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
     document.getElementById('clockSec').textContent = pad(now.getSeconds());
     document.getElementById('dateText').textContent =
       now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日　' + WEEKDAYS[now.getDay()];
+    updateMediaProgressTick();
   }
 
   function updateMem() {
@@ -641,11 +1107,59 @@
   }
 
   function updateDockFocus() {
-    var btns = document.querySelectorAll('#dock .app-btn');
-    for (var i = 0; i < btns.length; i++) {
-      if (i === focusIdx) btns[i].classList.add('focused');
-      else btns[i].classList.remove('focused');
+    updateFocusVisuals();
+  }
+
+  function openSettingsModal() {
+    settingsOpen = true;
+    settingsIdx = 0;
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    clearPowerOffTimers();
+    renderSettingsModal();
+    document.getElementById('settingsModal').classList.add('open');
+  }
+
+  function closeSettingsModal() {
+    settingsOpen = false;
+    document.getElementById('settingsModal').classList.remove('open');
+    saveUserSettings();
+    applyFrameDimmerStyle();
+    updateHintText();
+    resetIdleTimer();
+    resetPowerOffTimer();
+  }
+
+  function adjustSetting(delta) {
+    var item = SETTINGS_SCHEMA[settingsIdx];
+    if (!item || !item.options) return;
+    var curIdx = item.options.indexOf(userSettings[item.key]);
+    if (curIdx === -1) curIdx = 0;
+    var nextIdx = (curIdx + delta + item.options.length) % item.options.length;
+    userSettings[item.key] = item.options[nextIdx];
+    saveUserSettings();
+    applyFrameDimmerStyle();
+    renderSettingsModal();
+  }
+
+  function renderSettingsModal() {
+    var list = document.getElementById('settingsList');
+    var html = '';
+    for (var i = 0; i < SETTINGS_SCHEMA.length; i++) {
+      var it = SETTINGS_SCHEMA[i];
+      var cls = 'set-row' + (i === settingsIdx ? ' focused' : '');
+      var rightHtml = '';
+      if (it.options) {
+        rightHtml = '<div class="set-val"><span class="set-arrow">◀</span><span>'
+          + it.fmt(userSettings[it.key]) + '</span><span class="set-arrow">▶</span></div>';
+      } else {
+        rightHtml = '<div class="set-action-val">' + it.btnText + '</div>';
+      }
+      html += '<div class="' + cls + '">'
+        + '<div class="set-label"><div class="set-title">' + it.title + '</div>'
+        + '<div class="set-desc">' + it.desc + '</div></div>'
+        + rightHtml + '</div>';
     }
+    list.innerHTML = html;
   }
 
   function openAllApps() {
@@ -691,6 +1205,59 @@
   }
 
   window.onRemoteKey = function(key) {
+    // Hardware media keys work even inside Photo Frame mode without waking the frame
+    if (key === 'MEDIA_TOGGLE') {
+      if (window.TvBridge) TvBridge.mediaPlayPause();
+      return;
+    } else if (key === 'MEDIA_NEXT') {
+      if (window.TvBridge) TvBridge.mediaNext();
+      return;
+    } else if (key === 'MEDIA_PREV') {
+      if (window.TvBridge) TvBridge.mediaPrev();
+      return;
+    }
+
+    // Wake from auto power-off black screen
+    if (isSleepMode) {
+      wakeFromSleepMode();
+      return;
+    }
+
+    // Any normal key press exits Photo Frame mode immediately and restores brightness + dock
+    if (isPhotoFrame) {
+      exitPhotoFrame();
+      return;
+    }
+    resetIdleTimer();
+    resetPowerOffTimer();
+
+    if (settingsOpen) {
+      if (key === 'BACK' || key === 'MENU') { closeSettingsModal(); return; }
+      if (key === 'UP') {
+        settingsIdx = (settingsIdx - 1 + SETTINGS_SCHEMA.length) % SETTINGS_SCHEMA.length;
+        renderSettingsModal();
+      } else if (key === 'DOWN') {
+        settingsIdx = (settingsIdx + 1) % SETTINGS_SCHEMA.length;
+        renderSettingsModal();
+      } else if (key === 'LEFT') {
+        adjustSetting(-1);
+      } else if (key === 'RIGHT') {
+        adjustSetting(1);
+      } else if (key === 'OK') {
+        var cur = SETTINGS_SCHEMA[settingsIdx];
+        if (cur.options) {
+          adjustSetting(1);
+        } else if (cur.action === 'previewFrame') {
+          closeSettingsModal();
+          enterPhotoFrame();
+        } else if (cur.action === 'tvSettings') {
+          closeSettingsModal();
+          if (window.TvBridge) TvBridge.openSettings();
+        }
+      }
+      return;
+    }
+
     if (modalOpen) {
       var cols = 4;
       if (key === 'BACK') { closeAllApps(); return; }
@@ -709,6 +1276,32 @@
       return;
     }
 
+    if (focusZone === 'media' && mediaState.active) {
+      if (key === 'LEFT') {
+        mediaFocusIdx = (mediaFocusIdx - 1 + 4) % 4;
+        updateFocusVisuals();
+      } else if (key === 'RIGHT') {
+        mediaFocusIdx = (mediaFocusIdx + 1) % 4;
+        updateFocusVisuals();
+      } else if (key === 'OK') {
+        triggerMediaBtn(mediaFocusIdx);
+      } else if (key === 'DOWN' || key === 'BACK') {
+        focusZone = 'dock';
+        updateFocusVisuals();
+      } else if (key === 'UP') {
+        showToast('正在更新高雄一週天氣…');
+        fetchWeather(true);
+      } else if (key === 'MENU') {
+        cycleScenePreview();
+      } else if (key === 'NUM0') { setScenePreview(null); }
+      else if (key === 'NUM1') { setScenePreview('night'); }
+      else if (key === 'NUM2') { setScenePreview('rain'); }
+      else if (key === 'NUM3') { setScenePreview('sunrise'); }
+      else if (key === 'NUM4') { setScenePreview('sunset'); }
+      else if (key === 'NUM5') { setScenePreview('day'); }
+      return;
+    }
+
     if (key === 'LEFT') {
       focusIdx = (focusIdx - 1 + DOCK_ITEMS.length) % DOCK_ITEMS.length;
       updateDockFocus();
@@ -718,8 +1311,13 @@
     } else if (key === 'OK') {
       DOCK_ITEMS[focusIdx].action();
     } else if (key === 'UP') {
-      showToast('正在更新高雄一週天氣…');
-      fetchWeather(true);
+      if (mediaState.active) {
+        focusZone = 'media';
+        updateFocusVisuals();
+      } else {
+        showToast('正在更新高雄一週天氣…');
+        fetchWeather(true);
+      }
     } else if (key === 'DOWN') {
       loadRandomBackground(detectSceneKey(), true);
     } else if (key === 'MENU') {
@@ -736,20 +1334,44 @@
       setScenePreview('sunset');
     } else if (key === 'NUM5') {
       setScenePreview('day');
+    } else if (key === 'NUM9') {
+      enterPhotoFrame();
     }
   };
 
+  function restartBgTimer() {
+    if (bgTimer) { clearInterval(bgTimer); bgTimer = null; }
+    if (!isForeground || isSleepMode) return;
+    var frameMs = Math.max(10000, (userSettings.frameIntervalSec || 30) * 1000);
+    var interval = isPhotoFrame ? frameMs : NORMAL_BG_MS;
+    bgTimer = setInterval(function() {
+      loadRandomBackground(detectSceneKey(), false);
+    }, interval);
+  }
+
   function startTimers() {
     if (!clockTimer) clockTimer = setInterval(updateClock, 1000);
-    if (!bgTimer) bgTimer = setInterval(function() { loadRandomBackground(detectSceneKey(), false); }, 3 * 60 * 1000);
+    restartBgTimer();
+    resetIdleTimer();
+    resetPowerOffTimer();
   }
 
   function stopTimers() {
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     if (bgTimer) { clearInterval(bgTimer); bgTimer = null; }
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
+    clearPowerOffTimers();
   }
 
-  window.onHomeResume = function() {
+  window.onHomeResume = function(keepPhotoFrame) {
+    isForeground = true;
+    if (isSleepMode) {
+      isSleepMode = false;
+      document.body.classList.remove('sleep-mode');
+    }
+    if (!keepPhotoFrame && isPhotoFrame) {
+      exitPhotoFrame();
+    }
     updateClock();
     updateMem();
     startTimers();
@@ -760,12 +1382,18 @@
   };
 
   window.onHomePause = function() {
+    isForeground = false;
     stopTimers();
   };
 
+  loadUserSettings();
+  applyFrameDimmerStyle();
   renderDock();
   if (window.TvBridge && TvBridge.getAppVersionLine) {
     document.getElementById('verBar').textContent = TvBridge.getAppVersionLine();
+  }
+  if (window.TvBridge && TvBridge.getNowPlayingJson) {
+    window.onMediaState(TvBridge.getNowPlayingJson());
   }
   updateClock();
   updateMem();

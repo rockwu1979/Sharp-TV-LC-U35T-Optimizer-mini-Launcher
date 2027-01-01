@@ -8,6 +8,7 @@ import android.content.IntentFilter;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
@@ -20,6 +21,16 @@ public class HomeGuardService extends AccessibilityService {
     // Window during which Sharp's auto-launched HDMI/TV screen will be redirected to SharpHome
     private static volatile long autoHomeUntilMs = 0L;
     private static volatile long userOpenedTvMs = 0L;
+    private static volatile HomeGuardService instance = null;
+
+    public static boolean bringSharpHomeToFront(String reason) {
+        HomeGuardService svc = instance;
+        if (svc != null) {
+            svc.launchSharpHome(reason, true);
+            return true;
+        }
+        return false;
+    }
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private long lastRedirectMs = 0L;
@@ -73,6 +84,7 @@ public class HomeGuardService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        instance = this;
         Log.i(TAG, "HomeGuardService connected (uptime=" + SystemClock.elapsedRealtime() + "ms)");
 
         // If service connected shortly after cold TV boot, arm boot window to override Sharp HDMI/TV
@@ -88,7 +100,10 @@ public class HomeGuardService extends AccessibilityService {
                     if (intent == null) return;
                     String act = intent.getAction();
                     if (Intent.ACTION_SCREEN_ON.equals(act)) {
-                        Log.i(TAG, "ACTION_SCREEN_ON received -> arming auto-home");
+                        Log.i(TAG, "ACTION_SCREEN_ON received -> restoring timeout & arming auto-home");
+                        try {
+                            Settings.System.putInt(getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, Integer.MAX_VALUE);
+                        } catch (Exception ignored) {}
                         scheduleAutoHomeBurst("screen_on", new long[] { 1200L, 3800L }, 12000L);
                     } else if (Intent.ACTION_SCREEN_OFF.equals(act)) {
                         // Reset user TV override on standby so next power-on goes to SharpHome
@@ -138,6 +153,7 @@ public class HomeGuardService extends AccessibilityService {
 
     @Override
     public void onDestroy() {
+        if (instance == this) instance = null;
         handler.removeCallbacksAndMessages(null);
         if (screenReceiver != null) {
             try {
