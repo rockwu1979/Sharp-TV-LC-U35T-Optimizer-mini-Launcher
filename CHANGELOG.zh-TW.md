@@ -18,7 +18,26 @@
 | **`2027-01-01 20:58`** | **🔍 Claude 第二輪原始碼審查（未實機驗證）** | **Claude 靜態審查 `v1.7.0` 並實跑 38 項 Java 純邏輯單測全過（未實機、未跑 PowerShell）**，進一步指出 Android 6 `adb shell` 退出碼盲區、安裝前備份時機、已修改備份偵測、fallback 漏 `screen_off_timeout` 與權限透明說明等 6 項邊界細節 |
 | `2027-01-01 21:07` | **`v1.7.1`** | 對應第二輪審查完成全部 6 項腳本、測試與文件補強，同步更新實機 `v1.7.1` (`versionCode=29`) 並由作者於 Sharp LC-U35T 實機確認 Android 6 遠端退出碼與讀回比對生效 |
 | **`2027-01-01 21:14`** | **🔍 Claude 第三輪原始碼審查＋APK 靜態比對（未實機驗證）** | **Claude 靜態審查 `v1.7.1`（`607ff80`）確認無新阻擋問題，並下載比對 `v1.7.1` Release APK 與原始碼**（4 個 assets 逐位元組吻合、版本／權限／類別／字串／簽章均一致；隨後補上 Android 6 Mock ADB 端對端整合測試與雙語英文優先文件） |
-| `2027-01-01 22:55` | **`v1.8.0`** | Sharp 設定新增 **語系切換（預設英文＋繁體中文）** 與 **地區設定（系統內定＋遙控器 QWERTY 螢幕鍵盤輸入英文城市名）**；完成安全強化（`escapeHtml` 防 DOM XSS、全域禁明文 HTTP、HTTPS-only、`setAllowFileAccess(false)`、2 MB/10 MB 下載上限）並透過 `classes.jar` 解決 `d8` 命令列長度限制 |
+| `2027-01-01 22:55` | **`v1.8.0`** | Sharp 設定新增 **語系切換（預設英文＋繁體中文）** 與 **地區設定（系統內定＋遙控器 QWERTY 螢幕鍵盤輸入英文城市名）**；完成安全強化（`escapeHtml` 防 DOM XSS、全域禁明文 HTTP、HTTPS-only、`setAllowFileAccess(false)`、2 MB/10 MB 下載上限），透過 `classes.jar` 解決 `d8` 長度限制，並納入 `v1.7.1` 後補上的 Mock ADB 測試與雙語文件 |
+| **`2027-01-01 23:33`** | **🔍 外部靜態 Diff 審查 `v1.8.0`（未實機驗證）** | 逐檔核實 `v1.8.0` 宣稱之安全修復全部屬實無灌水；指出剩餘 10 項腳本層與 UI 細節（`.gitignore`、裝置型號防呆、備份 JSON 防注入、build 退出碼、`-KeepApp` 撤權、封面圖上限、亮度雙套、設定型別驗證、All Apps 分頁與 README 舊文案） |
+| `2027-01-01 23:40` | **`v1.8.1`** | 一次修補全部 10 項剩餘腳本安全、UI 與文件細節（71 項 PowerShell/E2E + 56 項 Java = 127 項全過），同步更新實機與 GitHub Release |
+
+---
+
+## [v1.8.1] — 2027-01-01 23:40（`versionCode=31`）
+
+### 腳本層安全補完與建置可靠性
+- **`.gitignore` 保護本機備份檔**：加入 `scripts/backup_original_settings.json` 與 `*backup_original_settings*.json`，防止誤提交個人電視備份。
+- **裝置型號與 Android API 防呆**：於 `scripts/lib/adb_common.ps1` 新增 `Test-TargetDeviceCompatible` / `Assert-TargetDeviceCompatible`，`02`、`03` 與 `build_and_install.ps1` 執行前檢查是否為 `LC-U35T` / API 23，非目標機型預設中止（零改動），需明確加上 `-Force` 才繼續。
+- **備份 JSON 命令注入防禦**：`99_restore_sharp_tv.ps1` 讀取備份檔時對每筆設定鍵名、套件名與 `appops` mode 做嚴格白名單驗證，遭竄改的非法鍵值將被拒絕並計入失敗。
+- **`99 -KeepApp` 徹底清理**：保留 App 時同步執行 `pm revoke` 撤銷 `WRITE_SECURE_SETTINGS`、`appops` 還原 `WRITE_SETTINGS` 為 `default` 並執行 `am force-stop`；`BootReceiver.java` 改於開機時檢查 `enabled_accessibility_services` 是否仍包含 `HomeGuardService`，一旦移除即自動靜默不啟動（完美相容 Android 6 免 Root `uid=2000` 無法執行 `pm disable` 的系統限制）。
+- **補齊 `build_and_install.ps1` 全流程退出碼檢查**：`aapt2 compile`、`aapt2 link`、`zipalign`、`keytool`、`apksigner sign`、`apksigner verify` 皆補上 `$LASTEXITCODE` 檢查，杜絕假成功。
+
+### App 強化與介面打磨
+- **媒體封面圖下載上限與降採樣**：`MediaSessionMonitor.downloadSmallBitmap()` 加上 **3 MB** 串流硬上限與 `inJustDecodeBounds` + `computeInSampleSize`（`RGB_565`）降採樣，防超大封面圖 OOM。
+- **電子相框亮度單一來源**：移除 `PowerController.java` 對 `WindowManager.LayoutParams.screenBrightness` 的調整，統一由 CSS `.frame-dimmer` 控制視覺亮度，避免在支援背光調整的裝置上雙重變暗。
+- **前端設定全欄位驗證與 All Apps 分頁**：`index.html` 的 `loadUserSettings()` 逐欄驗證型別與白名單範圍；「所有應用程式」彈窗改為 4×4（每頁 16 個、顯示 `第 X/Y 頁`）自動分頁，不再裁切第 17 個以後的 App。
+- **文件清理與測試擴充**：清除 README 舊斷言數／舊座標文案並校正 `v1.7.1` 版本歸屬；新增 10 項純函式測試、3 組 Mock ADB 整合案例與 4 項 Java `BootReceiver` 閘門單測，全套測試達 **71 項 PowerShell/E2E + 56 項 Java = 127 項全過**。
 
 ---
 
@@ -47,7 +66,8 @@
 - **新增「已修改狀態備份」偵測與 `-UseStockDefaults` 還原模式**：建立備份時若偵測到典型舊版優化痕跡（如動畫倍率 `0.5`、`screen_off_timeout=2147483647` 或已含 `tw.rock.sharphome` 服務），會在 JSON 標記 `suspectedPreModified: true` 與「非原廠值」警示；`99_restore_sharp_tv.ps1` 新增 `-UseStockDefaults` 開關供曾跑過舊版的電視強制回歸 Android TV 標準預設值。
 - **補齊無備份檔 fallback 的 `screen_off_timeout`**：無備份檔或使用 `-UseStockDefaults` 還原時，補上 `system/screen_off_timeout=1200000`（20 分鐘），不再停留在永不休眠。
 - **定位與 `appops` 全部補上讀回比對驗證**：新增 `Set-LocationProvidersVerified`（`Test-LocationProvidersEqual` 順序無關比對）與 `Set-AppOpVerified`，優化、啟用與還原皆讀回比對，不符直接計入失敗。
-- **補齊 Android 6 Mock ADB 端對端整合測試與雙語權限文件**：新增 `tests/mock_adb.cmd` / `tests/mock_adb.ps1` 模擬 Android 6（`adb shell` 本機退出碼恆為 0、失敗反映在 `__ADB_RC`、`location_providers_allowed` 僅接受 `+`/`-`），端對端實跑 `初始 → 安裝 → 02 → 重複 02 → 03 → 99` 全設定還原比對、Wi-Fi `-DisableWifi` 零改動與遠端失敗案例（58 項 PowerShell/整合 + 38 項 Java = 96 項全過）；新增英文優先版與繁體中文版 README／CHANGELOG 與權限透明說明表。
+- **對齊安全掃描與補齊權限透明說明**：將敏感掃描拆為金鑰檔、Token／私鑰與可執行碼硬編碼內網 IP 三項名實相符的檢查，並於 `README.md` 新增權限清單表格完整交代 `WRITE_SECURE_SETTINGS` 等高權限用途。
+- *（`v1.7.1` tag 之後的提交 `9b0b19d`、`98bea85`，隨 `v1.8.0` 正式發佈）*：新增 Android 6 Mock ADB 模擬器（`tests/mock_adb.cmd` / `tests/mock_adb.ps1`）與英文優先雙語文件（`README.md` / `README.zh-TW.md`、`CHANGELOG.md` / `CHANGELOG.zh-TW.md`）。
 
 ---
 

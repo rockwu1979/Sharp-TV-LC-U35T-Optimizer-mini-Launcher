@@ -18,7 +18,26 @@ Complete release history for **Sharp TV LC-U35T Optimizer & Sharp Home (`tw.rock
 | **`2027-01-01 20:58`** | **🔍 Claude Source Review #2 (Not Device-Verified)** | **Static review of `v1.7.0` plus executed 38 pure Java unit tests (all passed; no PowerShell or real TV)**; identified 6 remaining edge cases: Android 6 `adb shell` missing remote exit code, `build_and_install.ps1` backup timing, pre-modified backup detection, missing `screen_off_timeout` fallback, unverified location/`appops` readbacks, and `WRITE_SECURE_SETTINGS` documentation |
 | `2027-01-01 21:07` | **`v1.7.1`** | Resolved all 6 edge cases, rebuilt & installed `v1.7.1` (`versionCode=29`) on real Sharp LC-U35T (author confirmed Android 6 remote exit capture & readbacks), and published `v1.7.1` Release |
 | **`2027-01-01 21:14`** | **🔍 Claude Source Review #3 + APK Static Diff (Not Device-Verified)** | **Static review of `v1.7.1` (`607ff80`) found no new blockers and verified `v1.7.1` Release APK against source** (4 assets byte-identical; version, permissions, classes, strings & signing cert match); followed by adding an Android 6 Mock ADB end-to-end integration test suite and bilingual English-first documentation |
-| `2027-01-01 22:55` | **`v1.8.0`** | Added Sharp Settings **Language selector** (English default + Traditional Chinese) & **Weather Location** (System timezone default + D-pad QWERTY keyboard for English city geocoding); applied full security hardening (`escapeHtml` XSS defense, `usesCleartextTraffic="false"`, HTTPS-only, `setAllowFileAccess(false)`, download caps) and fixed `d8` command-line limit via `classes.jar` |
+| `2027-01-01 22:55` | **`v1.8.0`** | Added Sharp Settings **Language selector** (English default + Traditional Chinese) & **Weather Location** (System timezone default + D-pad QWERTY keyboard for English city geocoding); applied security hardening (`escapeHtml` XSS defense, `usesCleartextTraffic="false"`, HTTPS-only, `setAllowFileAccess(false)`, 2 MB/10 MB caps), fixed `d8` command-line limit via `classes.jar`, and shipped post-`v1.7.1` Mock ADB tests & English-first docs |
+| **`2027-01-01 23:33`** | **🔍 External Static Diff Review of `v1.8.0` (Not Device-Verified)** | Confirmed all `v1.8.0` security & feature claims match source; flagged remaining script-layer & UX polish items (`.gitignore` backup entry, device model guard, backup JSON injection validation, build exit codes, `-KeepApp` revocation, album art bounds cap, Photo Frame double-dimming, full `localStorage` validation, All Apps pagination, and stale README copy) |
+| `2027-01-01 23:40` | **`v1.8.1`** | Resolved all 10 remaining script, security, UX & documentation items (71 PowerShell/E2E + 56 Java = 127 checks passing) and synced real TV + GitHub Release |
+
+---
+
+## [v1.8.1] — 2027-01-01 23:40 (`versionCode=31`)
+
+### Script-Layer Security & Build Integrity
+- **`.gitignore` backup protection**: Added `scripts/backup_original_settings.json` and `*backup_original_settings*.json` so local TV snapshots are never accidentally committed.
+- **Target device/API guard**: Added `Test-TargetDeviceCompatible` / `Assert-TargetDeviceCompatible` (`ro.product.model` matches `LC-U35T` and `ro.build.version.sdk == 23`) to `02`, `03`, and `build_and_install.ps1`; non-matching devices abort with zero changes unless `-Force` is explicitly passed.
+- **Backup JSON injection defense**: `99_restore_sharp_tv.ps1` now validates every restored setting key (`^(global|system|secure)/[a-zA-Z0-9_]+$`), package name (`^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_]+)+$`), and `appops` mode (`allow|ignore|deny|default`), rejecting tampered entries and incrementing the failure count.
+- **Complete `-KeepApp` cleanup**: `99_restore_sharp_tv.ps1 -KeepApp` now revokes `WRITE_SECURE_SETTINGS`, resets `WRITE_SETTINGS` to `default`, and calls `am force-stop`; `BootReceiver.java` checks `enabled_accessibility_services` via `SharpHomeLogic.isServiceEnabledInColonList` so it stays completely inert after reboot without needing privileged `pm disable` (which Android 6 non-root `uid=2000` rejects).
+- **Complete build tool exit-code checks**: Added `$LASTEXITCODE` checks for `aapt2 compile`, `aapt2 link`, `zipalign`, `keytool`, `apksigner sign`, and `apksigner verify` in `launcher/build_and_install.ps1`.
+
+### App Hardening & UI Polish
+- **Bounded album art decoding**: `MediaSessionMonitor.downloadSmallBitmap()` now caps downloads at **3 MB** and uses `inJustDecodeBounds` + `computeInSampleSize` (`RGB_565`) to prevent OOM on oversized cover images.
+- **Single-source Photo Frame dimming**: Removed `WindowManager.LayoutParams.screenBrightness` override in `PowerController.java`; visual dimming is now controlled solely by the WebView `.frame-dimmer` overlay to avoid double-dimming on hardware that honors backlight brightness.
+- **Full `localStorage` validation & All Apps pagination**: `index.html` validates types/bounds for every persisted setting field and paginates the All Apps modal (4×4 = 16 per page with `Page X/Y` indicator).
+- **Documentation accuracy & expanded tests**: Fixed stale README assertions/location copy and separated post-`v1.7.1` commits (`9b0b19d`, `98bea85`) from the `v1.7.1` (`607ff80`) tag summary. Added 10 unit assertions + 3 Mock ADB integration tests + 4 Java `BootReceiver` guard assertions bringing the suite to **71 PowerShell/E2E + 56 Java = 127 passing checks**.
 
 ---
 
@@ -47,7 +66,8 @@ Addresses all 6 edge cases from **Claude Source Review #2 (`2027-01-01 20:58`, s
 - **Added pre-modified backup detection & `-UseStockDefaults`**: `Save-TvSettingsBackupIfMissing` flags `suspectedPreModified: true` when typical prior-optimization markers are already present; `99_restore_sharp_tv.ps1` adds `-UseStockDefaults` for TVs tuned by older versions.
 - **Added `screen_off_timeout=1200000` (20 min) to stock fallback**: Prevents TVs restored without a backup file from remaining stuck at infinite screen timeout.
 - **Added readback verification for location & `appops`**: Introduced `Set-LocationProvidersVerified` (`Test-LocationProvidersEqual`, order-insensitive) and `Set-AppOpVerified` across `02`, `03`, and `99`; mismatches now count as failures.
-- **Added Android 6 Mock ADB end-to-end integration tests & English-first bilingual docs**: Created `tests/mock_adb.cmd` and `tests/mock_adb.ps1` faithfully simulating Android 6 (`adb shell` local exit always `0`, failure only via `__ADB_RC`, `location_providers_allowed` accepting only `+`/`-`). `tests/run_tests.ps1` now runs full `initial → install → 02 -DisableWifi → repeat 02 (backup unchanged) → 03 → 99` restore parity plus Wi-Fi abort and remote-failure cases (58 PowerShell/E2E + 38 Java = 96 checks passing). Added English-first `README.md` / `CHANGELOG.md` alongside `README.zh-TW.md` / `CHANGELOG.zh-TW.md` and a transparent permissions table.
+- **Aligned test suite & added transparent permissions table**: Split secret scanning into accurate checks (keystores, tokens/keys, hardcoded RFC1918 IPs in runnable code) and documented all elevated permissions including `WRITE_SECURE_SETTINGS` in `README.md`.
+- *(Post-`v1.7.1` commits `9b0b19d` & `98bea85`, first released in `v1.8.0`)*: Added Android 6 Mock ADB end-to-end simulator (`tests/mock_adb.cmd` / `tests/mock_adb.ps1`) and English-first bilingual documentation (`README.md` / `README.zh-TW.md`, `CHANGELOG.md` / `CHANGELOG.zh-TW.md`).
 
 ---
 

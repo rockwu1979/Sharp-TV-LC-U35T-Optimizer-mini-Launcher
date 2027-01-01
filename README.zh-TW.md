@@ -2,7 +2,7 @@
 
 # Sharp LC-U35T（Android TV 6.0.1）老舊智慧電視深度優化與 Sharp Home 精簡首頁
 
-這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp Home（`tw.rock.sharphome` v1.8.0）」** 精簡首頁的開源專案。
+這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp Home（`tw.rock.sharphome` v1.8.1）」** 精簡首頁的開源專案。
 
 所有系統調整皆在 **免 Root（Non-Root）** 環境下透過 ADB 完成；優化與啟用腳本在修改前會自動將電視原本的設定快照至 `backup_original_settings.json`，並可透過 [scripts/99_restore_sharp_tv.ps1](scripts/99_restore_sharp_tv.ps1) 讀回備份還原系統設定與移除 App（詳細還原邊界請見下方 [還原原廠狀態與邊界說明](#還原原廠狀態與邊界說明)）。
 
@@ -74,7 +74,7 @@
 | 使用者介面 → 卡片預覽 | **停用** | 降低 1.31 GB RAM 滑動卡片時的記憶體尖峰與掉幀 |
 | 自動幀率切換 (AFR) | **關閉** | 避免換片黑屏閃爍與音畫同步異常 |
 
-### 階段四：打造並部署專屬「Sharp Home」(`tw.rock.sharphome` v1.8.0)
+### 階段四：打造並部署專屬「Sharp Home」(`tw.rock.sharphome` v1.8.1)
 
 專為老舊 Android TV 6.0.1 與 1.31 GB RAM 量身打造的極輕量電視首頁 App（[launcher/](launcher/)，約 93 KB）：
 
@@ -87,7 +87,7 @@
   - 內嵌官方公開根憑證共 22 張，全域禁止明文 HTTP（`usesCleartextTraffic="false"`、跨重導向強制 HTTPS-only），並設 2 MB / 10 MB 下載大小硬上限。
   - WebView 關閉 `setAllowFileAccess(false)` 與 `setAllowContentAccess(false)`、封鎖外部頂層跳轉，並以 `escapeHtml()` 防護 DOM XSS。
 - **超纖細暗色系右側一週天氣預報＋大面積風景留白**：
-  - 直連免費 [Open-Meteo API](https://open-meteo.com/) 顯示高雄市即時天氣與 7 天預報（修改 [MainActivity.java](launcher/src/tw/rock/sharphome/MainActivity.java) 經緯度即可切換其他城市）。
+  - 直連免費 [Open-Meteo API](https://open-meteo.com/) 顯示系統時區預設城市，或於 **Sharp 設定 → 地區設定** 透過螢幕鍵盤自訂全球任一英文城市的即時天氣與 7 天預報。
   - 右側採 `98px` 超纖細低調霧暗色系直列延伸至程式列上方。
 - **萬張級情境自動動態背景圖＋三層容錯離線輪播**：
   - 由 `WallpaperRepository` 串接 **Wallhaven 公開寬螢幕免費圖庫 API**（`categories=100&purity=100&ratios=landscape&atleast=1920x1080&sorting=random`），內建 24 張洗牌佇列與跨重開 200 張歷史去重。
@@ -130,8 +130,8 @@ sharp-tv-optimizer/
 ├── tests/
 │   ├── run_tests.ps1                      # PowerShell AST、adb_common 單測、Java 單測、安全掃描與 Mock ADB 整合測試
 │   ├── mock_adb.cmd / mock_adb.ps1        # Android 6 行為模擬器（shell 本地 exit=0、__ADB_RC、定位 +/- 語法）
-│   └── java/SharpHomeLogicTest.java       # SharpHomeLogic 純 Java 單元測試（38 項斷言）
-├── CHANGELOG.md / CHANGELOG.zh-TW.md      # v1.0.0 ～ v1.7.1 雙語完整版本更新細項
+│   └── java/SharpHomeLogicTest.java       # SharpHomeLogic 純 Java 單元測試（56 項斷言）
+├── CHANGELOG.md / CHANGELOG.zh-TW.md      # v1.0.0 ～ v1.8.1 雙語完整版本更新細項
 └── README.md / README.zh-TW.md            # 英文優先預設首頁與繁體中文完整說明
 ```
 
@@ -202,8 +202,9 @@ Sharp Home 為了在免 Root 的 Android TV 6.0.1 上實現「實體 Home 鍵瞬
 
 完整 29 個版本號細項與真實時間戳（含 **2027-01-01 20:20 導入 Claude 原始碼審查（未實機驗證）** 之完整迭代歷程）請參閱 **[CHANGELOG.zh-TW.md](CHANGELOG.zh-TW.md)**（[English](CHANGELOG.md)）：
 
-- **v1.8.0（2027-01-01 22:55）**：Sharp 設定選單新增 **語系切換（預設英文、可選繁體中文）** 與 **地區設定（預設系統時區內定位置＋遙控器 QWERTY 螢幕鍵盤輸入英文城市名）**；套用全面安全強化（`escapeHtml()` 防 DOM XSS、全域禁止明文 HTTP、HTTPS-only、`setAllowFileAccess(false)`、WebView 外部跳轉封鎖、2 MB / 10 MB 下載上限），並修復 Windows `d8` 命令列長度上限問題（52 項 Java 單測 + 58 項 PowerShell/Mock ADB = 110 項全過）。
-- **v1.7.1（2027-01-01 21:07｜回應 Claude `20:58` 第二輪原始碼審查）**：修復 Android 6 `adb shell` 不回傳遠端退出碼盲區（`__ADB_RC=$?`）、`build_and_install.ps1` 改於安裝啟動前先備份、新增已修改備份偵測與 `-UseStockDefaults`、無備份 fallback 補齊 `screen_off_timeout`、定位／`appops` 讀回比對驗證、Android 6 Mock ADB 端對端整合測試與權限透明說明。
+- **v1.8.1（2027-01-01 23:40）**：補齊 `.gitignore` 忽略備份檔、腳本執行前裝置型號／API 23 防呆（支援 `-Force`）、還原備份 JSON 嚴格白名單防命令注入、`build_and_install.ps1` 全流程工具退出碼檢查、`99 -KeepApp` 完整撤權＋停止 App 並讓 `BootReceiver` 於無障礙服務移除後自動靜默不啟動、媒體封面 3 MB＋`inJustDecodeBounds` 降採樣防 OOM、電子相框單一亮度控制（消除雙重變暗）、前端設定全欄位型別範圍驗證與 All Apps 4×4 自動分頁（71 項 PowerShell/E2E + 56 項 Java = 127 項全過）。
+- **v1.8.0（2027-01-01 22:55）**：Sharp 設定選單新增 **語系切換（預設英文、可選繁體中文）** 與 **地區設定（預設系統時區內定位置＋遙控器 QWERTY 螢幕鍵盤輸入英文城市名）**；套用安全強化（`escapeHtml()` 防 DOM XSS、全域禁明文 HTTP、HTTPS-only、`setAllowFileAccess(false)`、2 MB / 10 MB 下載上限），修復 Windows `d8` 命令列上限，並納入 `v1.7.1` 之後補上的 Mock ADB 測試與雙語文件。
+- **v1.7.1（2027-01-01 21:07｜回應 Claude `20:58` 第二輪原始碼審查）**：修復 Android 6 `adb shell` 不回傳遠端退出碼盲區（`__ADB_RC=$?`）、`build_and_install.ps1` 改於安裝啟動前先備份、新增已修改備份偵測與 `-UseStockDefaults`、無備份 fallback 補齊 `screen_off_timeout`、定位／`appops` 讀回比對驗證與權限透明說明。*（註：Mock ADB 整合測試與英文優先 README 係於 `v1.7.1` tag 之後提交至 `main`，並隨 `v1.8.0` 正式發佈。）*
 - **v1.7.0（2027-01-01 20:50｜回應 Claude `20:20` 首次原始碼審查起點）**：腳本全面加入修改前原值備份與精準還原、服務清單單項增刪、`-DisableWifi` 有線 `eth0` 防呆、Android 6 `+provider/-provider` 定位語法；`MainActivity.java` 重構拆分為 6 個專責模組；新增 PowerShell + Java 自動化測試套件與安全提醒。
 - **v1.6.0 – v1.6.2（2027-01-01 19:20 – 20:10）**：新增 **Sharp Home 專屬設定頁面**、外網中斷本機快取風景離線輪播，以及透過 `WRITE_SECURE_SETTINGS` 關閉 Backdrop 螢幕保護程式達成真正硬體休眠自動關機（`v1.6.1` 為 Claude 首次審查基準版）。
 - **v1.5.0 – v1.5.2（2027-01-01 18:30 – 19:00）**：新增 **電子相框模式**（隱藏程式列、調暗、30 秒換圖、無音樂自動啟動 Spotify 並輪詢 `isMusicActive()` 出聲後返回相框，數字鍵 `9` 預覽）與清理背景同步清除小卡。
