@@ -2,11 +2,11 @@
 
 # Sharp LC-U35T（Android TV 6.0.1）老舊智慧電視深度優化與 Sharp Home 精簡首頁
 
-這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp Home（`tw.rock.sharphome` v1.7.1）」** 精簡首頁的開源專案。
+這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp Home（`tw.rock.sharphome` v1.8.0）」** 精簡首頁的開源專案。
 
 所有系統調整皆在 **免 Root（Non-Root）** 環境下透過 ADB 完成；優化與啟用腳本在修改前會自動將電視原本的設定快照至 `backup_original_settings.json`，並可透過 [scripts/99_restore_sharp_tv.ps1](scripts/99_restore_sharp_tv.ps1) 讀回備份還原系統設定與移除 App（詳細還原邊界請見下方 [還原原廠狀態與邊界說明](#還原原廠狀態與邊界說明)）。
 
-> **免編譯直接下載安裝**：前往 [Releases 頁面](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest) 下載最新簽名好的 `sharp_home.apk`（約 85 KB）。完整版本演進請見 [CHANGELOG.zh-TW.md](CHANGELOG.zh-TW.md)（[English Changelog](CHANGELOG.md)）。
+> **免編譯直接下載安裝**：前往 [Releases 頁面](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest) 下載最新簽名好的 `sharp_home.apk`（約 93 KB）。完整版本演進請見 [CHANGELOG.zh-TW.md](CHANGELOG.zh-TW.md)（[English Changelog](CHANGELOG.md)）。
 
 > [!CAUTION]
 > **重要安全提醒（必讀）**：Sharp LC-U35T 的 Android 系統安全性修補停留在 **2018-08-05**。完成優化、安裝並確認一切運作正常後，**務必回到電視「設定 → 開發人員選項」關閉「網路偵錯 / USB 偵錯（5555 埠）」**，避免同區網內未授權的裝置透過 ADB 存取您的電視。
@@ -74,12 +74,18 @@
 | 使用者介面 → 卡片預覽 | **停用** | 降低 1.31 GB RAM 滑動卡片時的記憶體尖峰與掉幀 |
 | 自動幀率切換 (AFR) | **關閉** | 避免換片黑屏閃爍與音畫同步異常 |
 
-### 階段四：打造並部署專屬「Sharp Home」(`tw.rock.sharphome` v1.7.1)
+### 階段四：打造並部署專屬「Sharp Home」(`tw.rock.sharphome` v1.8.0)
 
-專為老舊 Android TV 6.0.1 與 1.31 GB RAM 量身打造的極輕量電視首頁 App（[launcher/](launcher/)，約 85 KB）：
+專為老舊 Android TV 6.0.1 與 1.31 GB RAM 量身打造的極輕量電視首頁 App（[launcher/](launcher/)，約 93 KB）：
 
 #### 核心特色
-- **正統 TLSv1.2 憑證驗證**：由 `SslHelper` 內嵌官方公開根憑證（Let's Encrypt `isrgrootx1.pem`、GlobalSign `globalsign_r4.der`、Google Trust Services `gts_roots.pem` 共 22 張），不跳過 TLS 憑證驗證。
+- **雙語介面（預設英文＋繁體中文即時切換）與動態天氣地區設定**：
+  - 預設採 **英文版（English）**，可在「Sharp 設定」中即時切換為 **繁體中文**（全介面立即生效、免重開）。
+  - **預設系統內定位置**：透過 Android 系統時區自動對應城市與座標（零定位權限、不外洩 IP）。
+  - **自訂英文城市名稱**：在地區設定按確定鍵開啟遙控器友善的 **QWERTY 螢幕鍵盤**（同時支援外接鍵盤），輸入任一英文城市名（如 `Kaohsiung`、`Tokyo`、`London`）即透過 Open-Meteo Geocoding API 解析座標並更新當地天氣。
+- **全面安全強化與正統 TLSv1.2 憑證驗證（`SslHelper`）**：
+  - 內嵌官方公開根憑證共 22 張，全域禁止明文 HTTP（`usesCleartextTraffic="false"`、跨重導向強制 HTTPS-only），並設 2 MB / 10 MB 下載大小硬上限。
+  - WebView 關閉 `setAllowFileAccess(false)` 與 `setAllowContentAccess(false)`、封鎖外部頂層跳轉，並以 `escapeHtml()` 防護 DOM XSS。
 - **超纖細暗色系右側一週天氣預報＋大面積風景留白**：
   - 直連免費 [Open-Meteo API](https://open-meteo.com/) 顯示高雄市即時天氣與 7 天預報（修改 [MainActivity.java](launcher/src/tw/rock/sharphome/MainActivity.java) 經緯度即可切換其他城市）。
   - 右側採 `98px` 超纖細低調霧暗色系直列延伸至程式列上方。
@@ -196,6 +202,7 @@ Sharp Home 為了在免 Root 的 Android TV 6.0.1 上實現「實體 Home 鍵瞬
 
 完整 29 個版本號細項與真實時間戳（含 **2027-01-01 20:20 導入 Claude 原始碼審查（未實機驗證）** 之完整迭代歷程）請參閱 **[CHANGELOG.zh-TW.md](CHANGELOG.zh-TW.md)**（[English](CHANGELOG.md)）：
 
+- **v1.8.0（2027-01-01 22:55）**：Sharp 設定選單新增 **語系切換（預設英文、可選繁體中文）** 與 **地區設定（預設系統時區內定位置＋遙控器 QWERTY 螢幕鍵盤輸入英文城市名）**；套用全面安全強化（`escapeHtml()` 防 DOM XSS、全域禁止明文 HTTP、HTTPS-only、`setAllowFileAccess(false)`、WebView 外部跳轉封鎖、2 MB / 10 MB 下載上限），並修復 Windows `d8` 命令列長度上限問題（52 項 Java 單測 + 58 項 PowerShell/Mock ADB = 110 項全過）。
 - **v1.7.1（2027-01-01 21:07｜回應 Claude `20:58` 第二輪原始碼審查）**：修復 Android 6 `adb shell` 不回傳遠端退出碼盲區（`__ADB_RC=$?`）、`build_and_install.ps1` 改於安裝啟動前先備份、新增已修改備份偵測與 `-UseStockDefaults`、無備份 fallback 補齊 `screen_off_timeout`、定位／`appops` 讀回比對驗證、Android 6 Mock ADB 端對端整合測試與權限透明說明。
 - **v1.7.0（2027-01-01 20:50｜回應 Claude `20:20` 首次原始碼審查起點）**：腳本全面加入修改前原值備份與精準還原、服務清單單項增刪、`-DisableWifi` 有線 `eth0` 防呆、Android 6 `+provider/-provider` 定位語法；`MainActivity.java` 重構拆分為 6 個專責模組；新增 PowerShell + Java 自動化測試套件與安全提醒。
 - **v1.6.0 – v1.6.2（2027-01-01 19:20 – 20:10）**：新增 **Sharp Home 專屬設定頁面**、外網中斷本機快取風景離線輪播，以及透過 `WRITE_SECURE_SETTINGS` 關閉 Backdrop 螢幕保護程式達成真正硬體休眠自動關機（`v1.6.1` 為 Claude 首次審查基準版）。

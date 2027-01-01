@@ -17,7 +17,24 @@ Complete release history for **Sharp TV LC-U35T Optimizer & Sharp Home (`tw.rock
 | `2027-01-01 20:50` | **`v1.7.0`** | Full open-source hardening pass responding to Review #1: settings backup/restore, colon-list merge/remove, `eth0` guard, 6-class modular refactor, automated test suite, and security notices (4 granular commits + Release) |
 | **`2027-01-01 20:58`** | **🔍 Claude Source Review #2 (Not Device-Verified)** | **Static review of `v1.7.0` plus executed 38 pure Java unit tests (all passed; no PowerShell or real TV)**; identified 6 remaining edge cases: Android 6 `adb shell` missing remote exit code, `build_and_install.ps1` backup timing, pre-modified backup detection, missing `screen_off_timeout` fallback, unverified location/`appops` readbacks, and `WRITE_SECURE_SETTINGS` documentation |
 | `2027-01-01 21:07` | **`v1.7.1`** | Resolved all 6 edge cases, rebuilt & installed `v1.7.1` (`versionCode=29`) on real Sharp LC-U35T (author confirmed Android 6 remote exit capture & readbacks), and published `v1.7.1` Release |
-| **`2027-01-01 21:14`** | **🔍 Claude Source Review #3 + APK Static Diff (Not Device-Verified)** | **Static review of `v1.7.1` (`607ff80`) found no new blockers and verified `v1.7.1` Release APK against source** (4 assets byte-identical; version, permissions, classes, strings & signing cert match); followed by adding an Android 6 Mock ADB end-to-end integration test suite (96 total checks passing) and bilingual English-first documentation |
+| **`2027-01-01 21:14`** | **🔍 Claude Source Review #3 + APK Static Diff (Not Device-Verified)** | **Static review of `v1.7.1` (`607ff80`) found no new blockers and verified `v1.7.1` Release APK against source** (4 assets byte-identical; version, permissions, classes, strings & signing cert match); followed by adding an Android 6 Mock ADB end-to-end integration test suite and bilingual English-first documentation |
+| `2027-01-01 22:55` | **`v1.8.0`** | Added Sharp Settings **Language selector** (English default + Traditional Chinese) & **Weather Location** (System timezone default + D-pad QWERTY keyboard for English city geocoding); applied full security hardening (`escapeHtml` XSS defense, `usesCleartextTraffic="false"`, HTTPS-only, `setAllowFileAccess(false)`, download caps) and fixed `d8` command-line limit via `classes.jar` |
+
+---
+
+## [v1.8.0] — 2027-01-01 22:55 (`versionCode=30`)
+
+### New Features
+- **Bilingual Launcher UI (English Default + Traditional Chinese)**: Added *Language / 語系* to Sharp Home Settings (`English` default, instant switch to `繁體中文` across clock/date, RAM summary, weather, mini media card, dock, modals, toasts, and auto power-off countdown).
+- **Dynamic Weather Location Setting**:
+  - **System Default**: Resolves default city automatically from the Android system timezone (`SharpHomeLogic.resolveDefaultLocationFromTimeZone`, 30+ major IANA zones plus automatic geocoding fallback for unknown zones) with zero GPS permissions and zero third-party IP geo lookups.
+  - **Custom English City Input**: Pressing OK on *Weather Location* opens a D-pad-friendly **QWERTY on-screen keyboard** (also supports physical keyboards) with one-click *Use System* and *Search & Save*, resolving coordinates via Open-Meteo Geocoding API (`geocoding-api.open-meteo.com`) over TLSv1.2.
+
+### Security Hardening & Build Reliability
+- **DOM XSS & WebView Lock-down**: Added `escapeHtml()` for all dynamic `innerHTML` renders (installed app labels, custom city names), disabled `setAllowFileAccess(false)` and `setAllowContentAccess(false)`, and blocked non-`file:///android_asset/` top-level WebView navigation.
+- **Strict HTTPS-Only & Bounded Downloads**: Set `android:usesCleartextTraffic="false"`, enforced `https://` across initial requests, redirects, and album art downloads (`SharpHomeLogic.isHttpsUrl`), and added hard caps of 2 MB (API JSON) and 10 MB (wallpaper images) in `SslHelper`.
+- **Fixed Windows `d8.bat` 8191-char command-line limit**: `launcher/build_and_install.ps1` now cleans `build/obj` and packs compiled classes into a single `build/classes.jar` before invoking `d8`.
+- **Expanded Tests**: Added 14 new Java unit tests covering timezone presets, city query sanitization, Open-Meteo URL builders, and HTTPS-only checks (52 Java + 58 PowerShell/Mock ADB = 110 passing checks).
 
 ---
 

@@ -2,11 +2,11 @@
 
 # Sharp LC-U35T (Android TV 6.0.1) Optimizer & Sharp Home Mini-Launcher
 
-A complete **non-root** diagnostics, performance tuning, SmartTube optimization, and custom ultra-lightweight **Sharp Home (`tw.rock.sharphome` v1.7.1)** TV launcher suite built specifically for legacy **Sharp 4K Android TV (`LC-U35T`, Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM)**.
+A complete **non-root** diagnostics, performance tuning, SmartTube optimization, and custom ultra-lightweight **Sharp Home (`tw.rock.sharphome` v1.8.0)** TV launcher suite built specifically for legacy **Sharp 4K Android TV (`LC-U35T`, Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM)**.
 
 All system adjustments run over ADB without root. Before modifying any setting, the optimization, enablement, and build/install scripts snapshot your TV's existing settings into `scripts/backup_original_settings.json` so [scripts/99_restore_sharp_tv.ps1](scripts/99_restore_sharp_tv.ps1) can restore recorded values and uninstall the launcher cleanly (see [Restore & Reversibility Boundaries](#restore--reversibility-boundaries)).
 
-> **Pre-built APK Download**: Grab the latest signed `sharp_home.apk` (~85 KB) from [GitHub Releases](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest). Full version history: [CHANGELOG.md](CHANGELOG.md) | [繁體中文更新紀錄](CHANGELOG.zh-TW.md).
+> **Pre-built APK Download**: Grab the latest signed `sharp_home.apk` (~93 KB) from [GitHub Releases](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest). Full version history: [CHANGELOG.md](CHANGELOG.md) | [繁體中文更新紀錄](CHANGELOG.zh-TW.md).
 
 > [!CAUTION]
 > **Security Notice (Read First)**: The Sharp LC-U35T Android security patch level is frozen at **2018-08-05**. After completing optimization, installation, and verification, **turn OFF Network Debugging / USB Debugging (TCP port 5555)** under **TV Settings → Developer Options** so unauthorized devices on your LAN cannot access ADB.
@@ -76,12 +76,18 @@ After installing **SmartTube Stable (`org.smarttube.stable`, `armeabi-v7a` 32-bi
 | User Interface → Card Previews | **Disabled** | Reduces RAM spikes and frame drops on 1.31 GB RAM |
 | Auto Frame Rate (AFR) | **OFF** | Prevents black-screen flicker and A/V desync between clips |
 
-### Stage 4: Sharp Home Mini-Launcher (`tw.rock.sharphome` v1.7.1)
+### Stage 4: Sharp Home Mini-Launcher (`tw.rock.sharphome` v1.8.0)
 
-A ~85 KB custom Android TV launcher ([launcher/](launcher/)) tailored for 1.31 GB RAM and Android 6.0.1:
+A ~93 KB custom Android TV launcher ([launcher/](launcher/)) tailored for 1.31 GB RAM and Android 6.0.1:
 
 #### Key Features
-- **Proper TLSv1.2 Certificate Verification (`SslHelper`)**: Bundles 22 public root CAs (Let's Encrypt `isrgrootx1.pem`, GlobalSign `globalsign_r4.der`, Google Trust Services `gts_roots.pem`) with full TLS verification — never trust-all.
+- **Bilingual UI (English Default + Traditional Chinese Switch)** & **Dynamic Weather Location**:
+  - Defaults to **English** UI with instant switching to **Traditional Chinese (`繁體中文`)** in Sharp Settings (no restart required).
+  - **System Default Location** resolves your city automatically from the Android system timezone (zero GPS/location permissions, zero IP sharing with third-party geo services).
+  - **Custom English City Search**: Press OK on *Weather Location* in Sharp Settings to type any city in English via the built-in D-pad **QWERTY on-screen keyboard** (or physical USB/Bluetooth keyboard); resolves live coordinates via Open-Meteo Geocoding API over TLSv1.2.
+- **Hardened Security & Proper TLSv1.2 Verification (`SslHelper`)**:
+  - Bundles 22 public root CAs (Let's Encrypt `isrgrootx1.pem`, GlobalSign `globalsign_r4.der`, Google Trust Services `gts_roots.pem`) with strict HTTPS-only enforcement (`usesCleartextTraffic="false"`, redirect HTTPS validation) and 2 MB / 10 MB download size caps.
+  - WebView locks down `setAllowFileAccess(false)`, `setAllowContentAccess(false)`, blocks external top-level navigation, and escapes dynamic HTML strings against DOM XSS.
 - **Slim Dark Right-Side 7-Day Weather Panel + Open Landscape View**:
   - Fetches live weather & 7-day forecast from [Open-Meteo API](https://open-meteo.com/) (edit coordinates in [MainActivity.java](launcher/src/tw/rock/sharphome/MainActivity.java) for your city).
   - Compact `98px` muted dark right rail leaves maximum uncluttered space for scenic photography.
@@ -198,7 +204,8 @@ Run the restore script to revert settings from `scripts/backup_original_settings
 
 See **[CHANGELOG.md](CHANGELOG.md)** ([繁體中文版](CHANGELOG.zh-TW.md)) for the full 29-version breakdown and UTC+8 timeline (including **Claude static source-code reviews — not device-verified — starting `2027-01-01 20:20`**):
 
-- **v1.7.1 (`2027-01-01 21:07`)**: Android 6 remote exit-code capture (`__ADB_RC=$?`), pre-launch backup in `build_and_install.ps1`, pre-modified backup detection & `-UseStockDefaults`, `screen_off_timeout=1200000` fallback, readback verification for location & `appops`, Android 6 Mock ADB end-to-end integration tests (58 PowerShell/E2E + 38 Java = 96 checks passing), and bilingual English-first documentation with full permission transparency.
+- **v1.8.0 (`2027-01-01 22:55`)**: Added **Language selector** (English default, Traditional Chinese switchable) and **Weather Location setting** (System timezone default + D-pad QWERTY on-screen keyboard for any English city via Open-Meteo Geocoding); applied security hardening (`escapeHtml` DOM XSS defense, `usesCleartextTraffic="false"`, HTTPS-only enforcement, `setAllowFileAccess(false)`, WebView navigation lock, 2 MB / 10 MB download caps) and fixed Windows `d8` command-line length limit via `classes.jar` (52 Java unit tests + 58 PowerShell/Mock ADB checks = 110 passing).
+- **v1.7.1 (`2027-01-01 21:07`)**: Android 6 remote exit-code capture (`__ADB_RC=$?`), pre-launch backup in `build_and_install.ps1`, pre-modified backup detection & `-UseStockDefaults`, `screen_off_timeout=1200000` fallback, readback verification for location & `appops`, Android 6 Mock ADB end-to-end integration tests, and bilingual English-first documentation with full permission transparency.
 - **v1.7.0 (`2027-01-01 20:50`)**: First major open-source hardening pass following Claude's initial source-code review (`20:20`): automatic settings backup/restore, non-destructive service-list merge, wired `eth0` guard for `-DisableWifi`, Android 6 `+`/`-` location syntax, modular split of `MainActivity.java` into 6 classes, automated tests, and security notices.
 - **v1.6.0 – v1.6.2 (`2027-01-01 19:20 – 20:10`)**: Sharp Home Settings modal, offline 10-image cache slideshow fallback, and true hardware standby via `WRITE_SECURE_SETTINGS`.
 - **v1.5.0 – v1.5.2 (`2027-01-01 18:30 – 19:00`)**: Idle Photo Frame mode with automatic Spotify start-and-return polling and RAM-clean media card clearing.

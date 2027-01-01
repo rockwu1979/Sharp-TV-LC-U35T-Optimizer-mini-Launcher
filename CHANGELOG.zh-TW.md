@@ -17,7 +17,24 @@
 | `2027-01-01 20:50` | **`v1.7.0`** | 對應首次審查全面重構：原值備份還原、冒號清單增刪、`eth0` 防呆、拆分為 6 個模組、自動化測試與安全提醒（4 筆細粒度 Commits + Release） |
 | **`2027-01-01 20:58`** | **🔍 Claude 第二輪原始碼審查（未實機驗證）** | **Claude 靜態審查 `v1.7.0` 並實跑 38 項 Java 純邏輯單測全過（未實機、未跑 PowerShell）**，進一步指出 Android 6 `adb shell` 退出碼盲區、安裝前備份時機、已修改備份偵測、fallback 漏 `screen_off_timeout` 與權限透明說明等 6 項邊界細節 |
 | `2027-01-01 21:07` | **`v1.7.1`** | 對應第二輪審查完成全部 6 項腳本、測試與文件補強，同步更新實機 `v1.7.1` (`versionCode=29`) 並由作者於 Sharp LC-U35T 實機確認 Android 6 遠端退出碼與讀回比對生效 |
-| **`2027-01-01 21:14`** | **🔍 Claude 第三輪原始碼審查＋APK 靜態比對（未實機驗證）** | **Claude 靜態審查 `v1.7.1`（`607ff80`）確認無新阻擋問題，並下載比對 `v1.7.1` Release APK 與原始碼**（4 個 assets 逐位元組吻合、版本／權限／類別／字串／簽章均一致；隨後補上 Android 6 Mock ADB 端對端整合測試達 96 項全過） |
+| **`2027-01-01 21:14`** | **🔍 Claude 第三輪原始碼審查＋APK 靜態比對（未實機驗證）** | **Claude 靜態審查 `v1.7.1`（`607ff80`）確認無新阻擋問題，並下載比對 `v1.7.1` Release APK 與原始碼**（4 個 assets 逐位元組吻合、版本／權限／類別／字串／簽章均一致；隨後補上 Android 6 Mock ADB 端對端整合測試與雙語英文優先文件） |
+| `2027-01-01 22:55` | **`v1.8.0`** | Sharp 設定新增 **語系切換（預設英文＋繁體中文）** 與 **地區設定（系統內定＋遙控器 QWERTY 螢幕鍵盤輸入英文城市名）**；完成安全強化（`escapeHtml` 防 DOM XSS、全域禁明文 HTTP、HTTPS-only、`setAllowFileAccess(false)`、2 MB/10 MB 下載上限）並透過 `classes.jar` 解決 `d8` 命令列長度限制 |
+
+---
+
+## [v1.8.0] — 2027-01-01 22:55（`versionCode=30`）
+
+### 新增功能
+- **雙語介面（預設英文＋繁體中文即時切換）**：在 Sharp Home 設定新增「語系 / Language」選項，預設採英文版（`English`），可即時切換為繁體中文（`繁體中文`），全介面含時間日期、可用 RAM、即時與 7 天天氣、迷你播放卡、程式列、設定頁與自動關機倒數立即生效。
+- **動態天氣地區設定（系統內定＋自訂英文城市名）**：
+  - **預設系統內定位置**：依 Android 系統時區自動解析預設城市與座標（內建 30+ 常見時區，未知時區自動擷取城市名解析），零定位權限、不外洩 IP。
+  - **英文城市名稱輸入**：在地區設定按確定鍵開啟遙控器友善的 **QWERTY 螢幕鍵盤**（同時支援外接鍵盤），一鍵可切換「用系統內定」或「搜尋並儲存」，透過 Open-Meteo Geocoding API 走 TLSv1.2 即時解析並切換當地天氣。
+
+### 安全性強化與建置穩定性
+- **DOM XSS 防護與 WebView 沙箱收緊**：於 `index.html` 加入 `escapeHtml()` 跳脫所有動態 `innerHTML` 字串（含第三方 App 名稱與自訂城市名）；於 `MainActivity` 關閉 `setAllowFileAccess(false)`、`setAllowContentAccess(false)` 並封鎖非 `file:///android_asset/` 的外部頂層導覽。
+- **嚴格 HTTPS-only 與下載大小上限**：`AndroidManifest.xml` 改為 `android:usesCleartextTraffic="false"`；`SslHelper` 與 `MediaSessionMonitor` 全線強制僅允許 `https://`（含 redirect 跳轉檢查），並設 2 MB（API 文字）與 10 MB（背景圖片）下載上限防止記憶體／磁碟耗盡。
+- **修復 Windows `d8.bat` 8191 字元命令列上限**：`launcher/build_and_install.ps1` 改於編譯前清空 `build/obj` 並打包單一 `build/classes.jar` 交給 `d8`。
+- **擴充單元測試**：`SharpHomeLogicTest.java` 新增 14 項時區預設地區、城市清理、動態 Open-Meteo URL 與 HTTPS-only 測試（52 項 Java + 58 項 PowerShell/Mock ADB = 110 項全過）。
 
 ---
 
