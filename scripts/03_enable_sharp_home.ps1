@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    啟用「Sharp 精簡首頁」的 Home 鍵自動導向無障礙服務（零風險、無需停用原廠桌面）
+    安全啟用 Sharp Home 所需服務與權限（只附加自身項目，絕不覆寫使用者原本已開啟的其他無障礙／通知服務）。
 .EXAMPLE
     .\03_enable_sharp_home.ps1 -TvIp 192.168.1.100
 #>
@@ -8,21 +8,44 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$TvIp,
     [int]$Port = 5555,
-    [string]$AdbPath = "adb"
+    [string]$AdbPath = "adb",
+    [string]$BackupPath = (Join-Path $PSScriptRoot "backup_original_settings.json")
 )
 
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "lib\adb_common.ps1")
+
 $dev = "${TvIp}:${Port}"
+Connect-SharpTv -AdbPath $AdbPath -Dev $dev
+Save-TvSettingsBackupIfMissing -AdbPath $AdbPath -Dev $dev -BackupPath $BackupPath
 
-& $AdbPath connect $dev
-Start-Sleep -Seconds 1
+# Verify tw.rock.sharphome is installed
+$pkgCheck = Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm path tw.rock.sharphome" -AllowError
+if ($pkgCheck.Output -notmatch "package:") {
+    throw "尚未安裝 tw.rock.sharphome，請先安裝 sharp_home.apk。"
+}
 
-Write-Host "Enabling HomeGuardService, MediaBridgeService & WRITE_SETTINGS for tw.rock.sharphome ..."
-& $AdbPath -s $dev shell "settings put secure enabled_accessibility_services tw.rock.sharphome/tw.rock.sharphome.HomeGuardService"
-& $AdbPath -s $dev shell "settings put secure accessibility_enabled 1"
-& $AdbPath -s $dev shell "settings put secure enabled_notification_listeners com.google.android.leanbacklauncher/.recommendations.NotificationsService:tw.rock.sharphome/tw.rock.sharphome.MediaBridgeService"
-& $AdbPath -s $dev shell "appops set tw.rock.sharphome WRITE_SETTINGS allow"
-& $AdbPath -s $dev shell "settings put system screen_off_timeout 2147483647"
-& $AdbPath -s $dev shell "am start -n tw.rock.sharphome/.MainActivity"
+Write-Host "=== [1] Merging HomeGuardService into enabled_accessibility_services ==="
+$a11yEntry = "tw.rock.sharphome/tw.rock.sharphome.HomeGuardService"
+$curA11y = Get-TvSetting -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_accessibility_services"
+$newA11y = Test-ColonListAdd -CurrentValue $curA11y -Entry $a11yEntry
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_accessibility_services" -Value $newA11y
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "accessibility_enabled" -Value "1"
 
-Write-Host "Done! Sharp Home is now active on boot, standby wake, HOME key, media card & auto power-off."
+Write-Host "=== [2] Merging MediaBridgeService into enabled_notification_listeners ==="
+$nlEntry = "tw.rock.sharphome/tw.rock.sharphome.MediaBridgeService"
+$curNl = Get-TvSetting -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_notification_listeners"
+$newNl = Test-ColonListAdd -CurrentValue $curNl -Entry $nlEntry
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_notification_listeners" -Value $newNl
+
+Write-Host "=== [3] Granting WRITE_SETTINGS & WRITE_SECURE_SETTINGS for auto power-off ==="
+Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "appops set tw.rock.sharphome WRITE_SETTINGS allow" | Out-Null
+Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm grant tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS" | Out-Null
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "screensaver_enabled" -Value "0"
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "sleep_timeout" -Value "-1"
+Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "system" -Key "screen_off_timeout" -Value "2147483647"
+
+Write-Host "=== [4] Launching Sharp Home ==="
+Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "am start -n tw.rock.sharphome/.MainActivity" | Out-Null
+Write-Host "Done! Sharp Home services enabled without overwriting existing services."
+Write-Host "SECURITY REMINDER: 測試完成後請至電視『設定 -> 開發人員選項』關閉網路偵錯 / USB 偵錯。"

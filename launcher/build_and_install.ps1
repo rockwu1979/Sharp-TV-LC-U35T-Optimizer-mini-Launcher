@@ -121,15 +121,36 @@ if ($BuildOnly -or -not $TvIp) {
     exit 0
 }
 
-# 8. Install & launch on Sharp TV
+# 8. Install & safely merge services on Sharp TV (never overwrites other enabled services)
 $dev = "${TvIp}:${Port}"
 Write-Host "=== [7] Installing to $dev ==="
-& $AdbPath connect $dev
-Start-Sleep -Seconds 1
-& $AdbPath -s $dev install -r $finalApk
-& $AdbPath -s $dev shell "am force-stop tw.rock.sharphome"
-Start-Sleep -Seconds 1
-& $AdbPath -s $dev shell "settings put secure accessibility_enabled 0; settings put secure enabled_accessibility_services tw.rock.sharphome/tw.rock.sharphome.HomeGuardService; settings put secure accessibility_enabled 1; settings put secure enabled_notification_listeners com.google.android.leanbacklauncher/.recommendations.NotificationsService:tw.rock.sharphome/tw.rock.sharphome.MediaBridgeService; appops set tw.rock.sharphome WRITE_SETTINGS allow; settings put system screen_off_timeout 2147483647"
-Start-Sleep -Seconds 1
-& $AdbPath -s $dev shell "am start -n tw.rock.sharphome/.MainActivity"
+$commonLib = Join-Path (Split-Path -Parent $proj) "scripts\lib\adb_common.ps1"
+if (Test-Path $commonLib) {
+    . $commonLib
+    Connect-SharpTv -AdbPath $AdbPath -Dev $dev
+    $instOut = (& $AdbPath -s $dev install -r $finalApk 2>&1) -join "`n"
+    if ($LASTEXITCODE -ne 0 -or $instOut -notmatch "Success") { throw "APK install failed: $instOut" }
+    Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "am force-stop tw.rock.sharphome" | Out-Null
+    Start-Sleep -Seconds 1
+
+    $curA11y = Get-TvSetting -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_accessibility_services"
+    $newA11y = Test-ColonListAdd -CurrentValue $curA11y -Entry "tw.rock.sharphome/tw.rock.sharphome.HomeGuardService"
+    Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "accessibility_enabled" -Value "0"
+    Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_accessibility_services" -Value $newA11y
+    Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "accessibility_enabled" -Value "1"
+
+    $curNl = Get-TvSetting -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_notification_listeners"
+    $newNl = Test-ColonListAdd -CurrentValue $curNl -Entry "tw.rock.sharphome/tw.rock.sharphome.MediaBridgeService"
+    Set-TvSettingVerified -AdbPath $AdbPath -Dev $dev -Namespace "secure" -Key "enabled_notification_listeners" -Value $newNl
+
+    Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "appops set tw.rock.sharphome WRITE_SETTINGS allow" | Out-Null
+    Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "pm grant tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS" | Out-Null
+    Start-Sleep -Seconds 1
+    Invoke-AdbShellChecked -AdbPath $AdbPath -Dev $dev -Cmd "am start -n tw.rock.sharphome/.MainActivity" | Out-Null
+} else {
+    & $AdbPath connect $dev
+    Start-Sleep -Seconds 1
+    & $AdbPath -s $dev install -r $finalApk
+    & $AdbPath -s $dev shell "am start -n tw.rock.sharphome/.MainActivity"
+}
 Write-Host "=== INSTALL & LAUNCH DONE ==="
