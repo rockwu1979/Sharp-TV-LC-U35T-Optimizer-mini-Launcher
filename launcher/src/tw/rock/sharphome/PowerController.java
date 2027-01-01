@@ -1,7 +1,9 @@
 package tw.rock.sharphome;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -17,6 +19,9 @@ import android.view.WindowManager;
  */
 public class PowerController {
     private static final String TAG = "SharpHome";
+    private static final String PREFS_NAME = "sharp_home_power";
+    private static final String KEY_ORIG_SCREEN_TIMEOUT = "orig_screen_off_timeout_ms";
+    private static final String KEY_ORIG_SLEEP_TIMEOUT = "orig_sleep_timeout_ms";
     // Spotify Top 50 Global (most-played tracks playlist)
     private static final String DEFAULT_SPOTIFY_PLAYLIST = "spotify:playlist:37i9dQZEVXbMDoHDwVN2tF:play";
 
@@ -24,9 +29,12 @@ public class PowerController {
     private final Handler uiHandler;
     private final MediaSessionMonitor mediaMonitor;
     private final LocalAudioPlayer localAudioPlayer;
+    private final int backgroundScreenTimeoutMs;
+    private final int backgroundSleepTimeoutMs;
 
     private volatile boolean inPhotoFrameMode = false;
     private volatile boolean returningToPhotoFrame = false;
+    private volatile boolean sleepingByAutoPowerOff = false;
     private volatile int lastFrameBrightnessPct = 20;
 
     public PowerController(Activity activity, Handler uiHandler, MediaSessionMonitor mediaMonitor, LocalAudioPlayer localAudioPlayer) {
@@ -34,6 +42,28 @@ public class PowerController {
         this.uiHandler = uiHandler;
         this.mediaMonitor = mediaMonitor;
         this.localAudioPlayer = localAudioPlayer;
+
+        SharedPreferences prefs = activity.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        int savedScreen = prefs.getInt(KEY_ORIG_SCREEN_TIMEOUT, -1);
+        if (savedScreen <= 0) {
+            int currentSys = -1;
+            try {
+                currentSys = Settings.System.getInt(activity.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, -1);
+            } catch (Exception ignored) {}
+            savedScreen = SharpHomeLogic.sanitizeBackgroundScreenTimeoutMs(currentSys);
+            prefs.edit().putInt(KEY_ORIG_SCREEN_TIMEOUT, savedScreen).apply();
+        }
+        int savedSleep = prefs.getInt(KEY_ORIG_SLEEP_TIMEOUT, -1);
+        if (savedSleep <= 0) {
+            int currentSleep = -1;
+            try {
+                currentSleep = Settings.Secure.getInt(activity.getContentResolver(), "sleep_timeout", -1);
+            } catch (Exception ignored) {}
+            savedSleep = SharpHomeLogic.resolveBackgroundSleepTimeoutMs(currentSleep, savedScreen);
+            prefs.edit().putInt(KEY_ORIG_SLEEP_TIMEOUT, savedSleep).apply();
+        }
+        this.backgroundScreenTimeoutMs = savedScreen;
+        this.backgroundSleepTimeoutMs = savedSleep;
     }
 
     public void restoreSystemScreenTimeout() {
@@ -48,10 +78,37 @@ public class PowerController {
     }
 
     /**
-     * Called from MainActivity.onResume(). Restores sleep timeouts and returns true
-     * if Sharp Home just returned from auto-launching Spotify for Photo Frame mode.
+     * Called from MainActivity.onPause(). Restores a finite sleep timeout when the user leaves
+     * Sharp Home for another app (e.g. SmartTube or HDMI), so idling in other apps still sleeps
+     * instead of staying awake indefinitely. Skipped during transient Photo Frame audio handoffs
+     * and active Auto Power-Off countdowns.
+     */
+    public void onActivityPause() {
+        if (returningToPhotoFrame || sleepingByAutoPowerOff) {
+            return;
+        }
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.System.canWrite(activity)) {
+                Settings.System.putInt(activity.getContentResolver(), Settings.System.SCREEN_OFF_TIMEOUT, backgroundScreenTimeoutMs);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "onActivityPause SCREEN_OFF_TIMEOUT restore failed", e);
+        }
+        try {
+            Settings.Secure.putInt(activity.getContentResolver(), "sleep_timeout", backgroundSleepTimeoutMs);
+        } catch (Exception e) {
+            Log.w(TAG, "onActivityPause sleep_timeout restore failed", e);
+        }
+        Log.i(TAG, "Leaving Sharp Home -> restored finite sleep timeouts (screen="
+                + backgroundScreenTimeoutMs + "ms, sleep=" + backgroundSleepTimeoutMs + "ms)");
+    }
+
+    /**
+     * Called from MainActivity.onResume(). Restores keep-awake timeouts for Sharp Home's own
+     * Photo Frame / Auto Power-Off timers and returns true if returning from Photo Frame music launch.
      */
     public boolean onActivityResume() {
+        sleepingByAutoPowerOff = false;
         restoreSystemScreenTimeout();
         if (returningToPhotoFrame) {
             returningToPhotoFrame = false;
@@ -156,6 +213,7 @@ public class PowerController {
         Log.i(TAG, "Auto Power-Off triggered -> stopping media & putting TV to sleep");
         inPhotoFrameMode = false;
         returningToPhotoFrame = false;
+        sleepingByAutoPowerOff = true;
         if (onStopMediaAndApps != null) {
             onStopMediaAndApps.run();
         }
@@ -191,6 +249,7 @@ public class PowerController {
     }
 
     public void cancelAutoPowerOff() {
+        sleepingByAutoPowerOff = false;
         restoreSystemScreenTimeout();
     }
 

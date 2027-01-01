@@ -471,7 +471,7 @@
       <div class="footer-bar">
         <span class="footer-left" id="hintLeft">◀ ▶ Select　● Open　▲ Weather　▼ Wallpaper</span>
         <span class="footer-center" id="sceneTag">🌏 Loading random wallpaper…</span>
-        <span class="ver-text" id="verBar">Sharp Home v1.9.0 (2027-01-02)</span>
+        <span class="ver-text" id="verBar">Sharp Home v1.9.1 (2027-01-02)</span>
       </div>
     </div>
   </div>
@@ -606,12 +606,13 @@
       setTv: { title: 'Open Android TV Settings', desc: 'Launch Sharp Android TV system settings', btn: 'Open ↗' },
       qrTitle: 'Upload Photos & MP3 via QR Code',
       qrHint: 'Back / OK Close & Stop Server',
-      qrStep: 'Scan the QR code with your phone on the same Wi-Fi/LAN to upload JPG/PNG photos and MP3 tracks directly to this TV.',
+      qrStep: 'Scan with your phone on a trusted home Wi-Fi/LAN (cleartext HTTP). Auto-locks after 5 wrong PIN tries.',
       qrUrlLabel: 'Or open this address in any browser & enter PIN:',
       qrSd: function(mb) { return 'SD Card · ' + mb + ' MB free'; },
       qrInternal: function(mb) { return 'TV Storage · ' + mb + ' MB free'; },
       qrCounts: function(p, t) { return '📷 ' + p + ' photos   ·   🎵 ' + t + ' MP3 tracks'; },
-      qrWaiting: '⏳ Server active (stops automatically when you close this window)',
+      qrWaiting: '⏳ Server active (stops on close, leave Home, or 5 wrong PINs)',
+      qrLockedOut: '🔒 Upload server stopped automatically after 5 failed PIN attempts.',
       qrUploaded: function(name) { return '✅ Received: ' + name; },
       qrDeleted: function(name) { return '🗑️ Deleted: ' + name; },
       qrNoNet: '❌ No LAN/Wi-Fi IP detected on TV. Check network connection.',
@@ -684,12 +685,13 @@
       setTv: { title: '開啟電視系統設定', desc: '前往 Sharp Android TV 原廠系統設定頁面', btn: '開啟設定 ↗' },
       qrTitle: '手機掃碼上傳相片與 MP3',
       qrHint: '按返回或確定鍵關閉並立即停止傳輸服務',
-      qrStep: '請用同一區網 / Wi-Fi 的手機相機掃描左側 QR Code，即可直接上傳 JPG/PNG 相片與 MP3 音樂到電視（優先存至 SD 卡）。',
+      qrStep: '僅限受信任的家庭區網使用（明文 HTTP）：掃描左側 QR Code 上傳相片與 MP3，安全碼連續錯誤 5 次自動關閉。',
       qrUrlLabel: '或使用電腦 / 手機瀏覽器開啟下方網址並輸入安全碼：',
       qrSd: function(mb) { return 'SD 卡・可用 ' + mb + ' MB'; },
       qrInternal: function(mb) { return '電視內建・可用 ' + mb + ' MB'; },
       qrCounts: function(p, t) { return '📷 目前 ' + p + ' 張相片　・　🎵 ' + t + ' 首音樂'; },
-      qrWaiting: '⏳ 傳輸服務待命中（關閉本視窗或離開首頁即自動停止）',
+      qrWaiting: '⏳ 傳輸服務待命中（關閉視窗、離開首頁或錯 5 次即自動關閉）',
+      qrLockedOut: '🔒 安全碼連續錯誤 5 次，已自動關閉區網上傳服務。',
       qrUploaded: function(name) { return '✅ 已成功接收：' + name; },
       qrDeleted: function(name) { return '🗑️ 已刪除：' + name; },
       qrNoNet: '❌ 電視目前未取得區網 IP，請檢查有線網路或 Wi-Fi。',
@@ -1154,7 +1156,7 @@
   var photoSlideTurn = 0;
   var manualSceneOverride = null;
   var SCENE_ORDER = [null, 'night', 'rain', 'sunrise', 'sunset', 'day'];
-  var appVersionName = '1.9.0';
+  var appVersionName = '1.9.1';
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
 
@@ -2024,6 +2026,13 @@
     showToast(msg, 2800);
   };
 
+  window.onUploadServerLockedOut = function() {
+    if (qrModalOpen) {
+      closeQrUploadModal();
+    }
+    showToast(L().qrLockedOut, 4200);
+  };
+
   function openCityModal() {
     cityModalOpen = true;
     citySearching = false;
@@ -2378,7 +2387,7 @@
   refreshLocalMediaCounts();
   applyFrameDimmerStyle();
   if (window.TvBridge && TvBridge.getAppVersionName) {
-    appVersionName = TvBridge.getAppVersionName() || '1.9.0';
+    appVersionName = TvBridge.getAppVersionName() || '1.9.1';
   }
   applyLanguageUI();
   if (window.TvBridge && TvBridge.getNowPlayingJson) {

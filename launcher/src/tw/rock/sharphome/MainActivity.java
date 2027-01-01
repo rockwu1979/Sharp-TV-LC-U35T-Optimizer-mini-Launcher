@@ -117,6 +117,14 @@ public class MainActivity extends Activity {
                                     + trackCount + ");", null);
                 }
             }
+
+            @Override
+            public void onServerLockedOut() {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "if(window.onUploadServerLockedOut)window.onUploadServerLockedOut();", null);
+                }
+            }
         });
         mediaMonitor = new MediaSessionMonitor(this, sslHelper, uiHandler, new MediaSessionMonitor.StateListener() {
             @Override
@@ -199,6 +207,9 @@ public class MainActivity extends Activity {
     protected void onPause() {
         if (localUploadServer != null) {
             localUploadServer.stopServer();
+        }
+        if (powerController != null) {
+            powerController.onActivityPause();
         }
         if (webView != null) {
             webView.evaluateJavascript("if(window.onHomePause)window.onHomePause();", null);
@@ -715,7 +726,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersionLine() {
-            String ver = "1.9.0";
+            String ver = "1.9.1";
             try {
                 ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception ignored) {}
@@ -727,7 +738,7 @@ public class MainActivity extends Activity {
             try {
                 return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception ignored) {
-                return "1.9.0";
+                return "1.9.1";
             }
         }
     }

@@ -2,11 +2,11 @@
 
 # Sharp LC-U35T (Android TV 6.0.1) Optimizer & Sharp Home Mini-Launcher
 
-A complete **non-root** diagnostics, performance tuning, SmartTube optimization, and custom ultra-lightweight **Sharp Home (`tw.rock.sharphome` v1.9.0)** TV launcher suite built specifically for legacy **Sharp 4K Android TV (`LC-U35T`, Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM)**.
+A complete **non-root** diagnostics, performance tuning, SmartTube optimization, and custom ultra-lightweight **Sharp Home (`tw.rock.sharphome` v1.9.1)** TV launcher suite built specifically for legacy **Sharp 4K Android TV (`LC-U35T`, Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM)**.
 
 All system adjustments run over ADB without root. Before modifying any setting, the optimization, enablement, and build/install scripts snapshot your TV's existing settings into `scripts/backup_original_settings.json` so [scripts/99_restore_sharp_tv.ps1](scripts/99_restore_sharp_tv.ps1) can restore recorded values and uninstall the launcher cleanly (see [Restore & Reversibility Boundaries](#restore--reversibility-boundaries)).
 
-> **Pre-built APK Download**: Grab the latest signed `sharp_home.apk` (~128 KB) from [GitHub Releases](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest). Full version history: [CHANGELOG.md](CHANGELOG.md) | [繁體中文更新紀錄](CHANGELOG.zh-TW.md).
+> **Pre-built APK Download**: Grab the latest signed `sharp_home.apk` (~132 KB) from [GitHub Releases](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest). Full version history: [CHANGELOG.md](CHANGELOG.md) | [繁體中文更新紀錄](CHANGELOG.zh-TW.md).
 
 > [!CAUTION]
 > **Security Notice (Read First)**: The Sharp LC-U35T Android security patch level is frozen at **2018-08-05**. After completing optimization, installation, and verification, **turn OFF Network Debugging / USB Debugging (TCP port 5555)** under **TV Settings → Developer Options** so unauthorized devices on your LAN cannot access ADB.
@@ -76,9 +76,9 @@ After installing **SmartTube Stable (`org.smarttube.stable`, `armeabi-v7a` 32-bi
 | User Interface → Card Previews | **Disabled** | Reduces RAM spikes and frame drops on 1.31 GB RAM |
 | Auto Frame Rate (AFR) | **OFF** | Prevents black-screen flicker and A/V desync between clips |
 
-### Stage 4: Sharp Home Mini-Launcher (`tw.rock.sharphome` v1.9.0)
+### Stage 4: Sharp Home Mini-Launcher (`tw.rock.sharphome` v1.9.1)
 
-A ~128 KB custom Android TV launcher ([launcher/](launcher/)) tailored for 1.31 GB RAM and Android 6.0.1:
+A ~132 KB custom Android TV launcher ([launcher/](launcher/)) tailored for 1.31 GB RAM and Android 6.0.1:
 
 #### Key Features
 - **Offline Personal Photo Frame & Native Local MP3/FLAC Player (`LocalMediaRepository` + `LocalAudioPlayer`)**:
@@ -86,13 +86,13 @@ A ~128 KB custom Android TV launcher ([launcher/](launcher/)) tailored for 1.31 
   - Pure native **`MediaExtractor` + `MediaCodec` (preferring `OMX.google.*` software decoders) + `AudioTrack`** engine bypasses MediaTek MT5890's silent `OMX.MTK.AUDIO.DECODER.DSPMP3` DSP codec, delivering **0.67 s offline startup, ~2% CPU, and 0 audio underruns** with full Mini Media Card integration (cyan `Local MP3` dot + `⏹ Stop`).
   - Configurable **Photo Source** (`Mixed (Default)` / `Local (SD/TV)` / `Online`) and **Music Source** (`Mixed (Default)` / `Local MP3` / `Spotify (Top 50)` / `SmartTube (Top Views)` / `Off`) inside Sharp Settings, with live detected file counts.
 - **On-Demand Offline QR Code & LAN HTTP Uploader (`QrCodeGenerator` + `LocalUploadServer`)**:
-  - Zero-dependency offline ISO/IEC 18004 QR Code encoder (Version 3-M / 4-M crisp SVG) paired with a temporary LAN HTTP server (port `8765`, fresh 6-digit random PIN embedded in QR URL, constant-time token check).
-  - Lets any phone or computer on the same LAN upload multiple photos & MP3/FLAC tracks directly to the TV's SD card (or internal fallback) via 8 KB streaming writes (30 MB/file cap, 20 MB free-space reserve, filename sanitization, live delete), and **stops the port immediately** when closing the modal, leaving Home, or after 15 minutes idle.
+  - Zero-dependency offline ISO/IEC 18004 QR Code encoder (Version 3-M / 4-M crisp SVG) paired with a temporary LAN HTTP server bound exclusively to the single detected LAN IPv4 interface (port `8765`, fresh 6-digit random PIN embedded in QR URL, constant-time token check, **automatic server shutdown & HTTP 429 lockout after 5 consecutive failed PIN attempts**).
+  - Lets any phone or computer on a **trusted home LAN** upload multiple photos & MP3/FLAC tracks directly to the TV's SD card (or internal fallback) via 8 KB streaming writes (30 MB/file cap, 20 MB free-space reserve, filename sanitization), **restricts deletion strictly to files uploaded via this QR uploader** (pre-existing camera/SD files return `403`), and stops the port immediately when closing the modal, leaving Home, or after 15 minutes idle. *(Uses cleartext HTTP for browser convenience on local networks — do not enable on public or untrusted Wi-Fi.)*
 - **Smart 8-Slot Dynamic Dock**:
   - First 5 slots automatically rank by usage frequency (`SmartTube`, `QR Upload`, `Spotify`, `TV / Input`, `Photo Frame`, plus any app launched from *All Apps*); last 3 slots remain fixed (`All Apps`, `Sharp Settings`, `Clean RAM`).
 - **Public Popularity Online Music Modes (Spotify Top 50 & SmartTube Top-Viewed Music)**:
   - **Spotify (Top 50)**: resumes an active Spotify session or launches Spotify Global Top 50 (`spotify:playlist:37i9dQZEVXbMDoHDwVN2tF:play`) and returns seamlessly to Photo Frame once audio starts.
-  - **SmartTube (Top Views)**: reuses your last logged-in SmartTube account (zero hardcoded credentials), navigates to the **Music** topic tab during a 28-second opt-in window, parses public YouTube view counts (`萬`/`億`/`K`/`M`/`views`), and starts the highest-viewed track in the background.
+  - **SmartTube (Top Views)** *(best-effort)*: reuses your last logged-in SmartTube account (zero hardcoded credentials), navigates to the **Music** topic tab during a 28-second opt-in window, parses public YouTube view counts (`萬`/`億`/`K`/`M`/`views`), and starts the highest-viewed track in the background. *(Relies on SmartTube's current Leanback UI node IDs/layout; if a future SmartTube update changes its UI, switch to Local MP3 or Spotify Top 50.)*
 - **Bilingual UI (English Default + Traditional Chinese Switch)** & **Dynamic Weather Location**:
   - Defaults to **English** UI with instant switching to **Traditional Chinese (`繁體中文`)** in Sharp Settings (no restart required).
   - **System Default Location** resolves your city automatically from the Android system timezone (zero GPS/location permissions, zero IP sharing with third-party geo services).
@@ -113,7 +113,7 @@ A ~128 KB custom Android TV launcher ([launcher/](launcher/)) tailored for 1.31 
   - Mitigates legacy TV audio stutter via background thread priority, 1080p-preferred wallpaper selection during playback, 220ms UI throttling, and Spotify TV silent "ghost-playing" detection/recovery.
 - **Photo Frame Mode, True Hardware Auto Power-Off & Dedicated Settings (`PowerController`)**:
   - Built-in **Sharp Settings** modal configures idle Photo Frame timer (default 5 min), Auto Power-Off timer (default 30 min), Photo Frame brightness (default 20%, 10%–100%), slideshow interval (default 30s), auto-start Spotify playlist toggle, instant preview, and quick link to Android TV Settings.
-  - On Auto Power-Off, sets `screensaver_enabled=0`, `sleep_timeout=10000`, and `screen_off_timeout=10000` so the TV enters true hardware standby (`Asleep`) rather than Google Backdrop (`Dreaming`), restoring keep-awake timeouts on next resume.
+  - On Auto Power-Off, sets `screensaver_enabled=0`, `sleep_timeout=10000`, and `screen_off_timeout=10000` so the TV enters true hardware standby (`Asleep`) rather than Google Backdrop (`Dreaming`). When leaving Sharp Home (`onPause`) for another app or HDMI input, automatically restores a finite sleep timeout (saved original value or 20-minute default) so idling in other apps still sleeps instead of staying awake indefinitely.
 - **Zero-Ghosting Mali GPU UI & Non-Root Home/Boot Guard**:
   - Removes CSS blur and slide transitions for crisp, ghost-free D-pad navigation.
   - `BootReceiver` + `HomeGuardService` handle cold-boot takeover protection against Sharp's `SmartCentralActivity`, standby wake return, and instant physical `KEYCODE_HOME` interception, while letting manual "TV / Input" launches pass through.
@@ -148,8 +148,8 @@ sharp-tv-optimizer/
 ├── tests/
 │   ├── run_tests.ps1                      # 5-suite runner: AST, helpers, Java tests, secret scan & Mock ADB E2E
 │   ├── mock_adb.cmd / mock_adb.ps1        # Android 6 simulator (shell local exit=0, __ADB_RC, +/- location syntax)
-│   └── java/SharpHomeLogicTest.java       # Pure Java unit tests (77 assertions)
-├── CHANGELOG.md / CHANGELOG.zh-TW.md      # Full bilingual changelog (v1.0.0 – v1.9.0)
+│   └── java/SharpHomeLogicTest.java       # Pure Java unit tests (84 assertions)
+├── CHANGELOG.md / CHANGELOG.zh-TW.md      # Full bilingual changelog (v1.0.0 – v1.9.1)
 └── README.md / README.zh-TW.md            # English (default) & Traditional Chinese documentation
 ```
 
@@ -175,7 +175,7 @@ To provide instant physical Home-key capture, background media controls, and tru
 #### Build, Install & Automated Testing (No Android Studio / No Gradle)
 Requires only **OpenJDK 17** and **Android SDK (`platforms/android-34` + `build-tools/34.0.0`)**:
 ```powershell
-# 1. Run full automated test suite (no TV required: AST, helper tests, 77 Java tests, secret scan & Android 6 Mock ADB E2E)
+# 1. Run full automated test suite (no TV required: AST, helper tests, 84 Java tests, secret scan & Android 6 Mock ADB E2E)
 .\tests\run_tests.ps1
 
 # 2. Build, sign (v1+v2), backup settings, install & merge services safely
@@ -221,6 +221,7 @@ Run the restore script to revert settings from `scripts/backup_original_settings
 
 See **[CHANGELOG.md](CHANGELOG.md)** ([繁體中文版](CHANGELOG.zh-TW.md)) for the full version breakdown and UTC+8 timeline (including **Claude static source-code reviews — not device-verified — starting `2027-01-01 20:20`**):
 
+- **v1.9.1 (`2027-01-02 02:30`)**: Security & sleep hardening following multi-AI review of `v1.9.0`: restored finite `screen_off_timeout` & `sleep_timeout` (saved original or 20 min default) on `MainActivity.onPause()` so idling in SmartTube/HDMI still sleeps; bound `LocalUploadServer` exclusively to the single LAN IPv4 interface; added 5-strike PIN lockout (`HTTP 429` + immediate server shutdown & TV modal close); restricted `POST /api/delete` strictly to files recorded in the QR uploader manifest (pre-existing camera/SD photos return `403`); documented trusted-LAN HTTP scope & SmartTube best-effort behavior; expanded tests to **71 PowerShell/E2E + 84 Java = 155 passing checks** (all 3 fixes live-verified on Sharp LC-U35T).
 - **v1.9.0 (`2027-01-02 01:48`)**: Added **Offline Personal Photo Frame & Local MP3/FLAC playback** (`LocalMediaRepository` + native `MediaExtractor`/`OMX.google.*`/`AudioTrack` PCM engine bypassing MT5890's silent DSPMP3 codec, 0.67s startup / 2% CPU), **On-demand Offline QR Code & PIN-protected LAN HTTP Uploader** (`QrCodeGenerator` + `LocalUploadServer`), **Smart 8-Slot Dynamic Dock** (top 5 ranked by usage + fixed `All Apps`, `Sharp Settings`, `Clean RAM`), **Photo & Music Source selectors** (`Mixed` / `Local` / `Spotify Top 50` / `SmartTube Top Views` / `Off` using public online view counts), `READ/WRITE_EXTERNAL_STORAGE` grant & `-KeepApp` revoke, and expanded tests (71 PowerShell/E2E + 77 Java = 148 passing checks).
 - **v1.8.1 (`2027-01-01 23:40`)**: Added `*backup_original_settings*.json` to `.gitignore`, target device/API guard (`LC-U35T` / API 23, override with `-Force`), strict allowlist validation on restored backup JSON keys/packages/modes, exit-code checks on every `build_and_install.ps1` step, full `-KeepApp` cleanup (revokes `WRITE_SECURE_SETTINGS`, resets `WRITE_SETTINGS`, stops app, and gates `BootReceiver` on `HomeGuardService`), 3 MB + `inJustDecodeBounds` album art cap, single-source Photo Frame dimming (eliminates double-dimming), full `localStorage` validation, 4×4 paginated All Apps modal, and expanded Mock ADB tests (71 PowerShell/E2E + 56 Java = 127 passing checks).
 - **v1.8.0 (`2027-01-01 22:55`)**: Added **Language selector** (English default, Traditional Chinese switchable) and **Weather Location setting** (System timezone default + D-pad QWERTY keyboard for English cities); applied security hardening (`escapeHtml`, `usesCleartextTraffic="false"`, HTTPS-only, `setAllowFileAccess(false)`, 2 MB / 10 MB caps), fixed `d8` command-line limit via `classes.jar`, and bundled post-`v1.7.1` Mock ADB E2E tests and English-first bilingual docs into the release.

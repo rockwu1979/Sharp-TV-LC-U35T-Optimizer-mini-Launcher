@@ -10,11 +10,14 @@ import org.json.JSONObject;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.Inet4Address;
 import java.net.InetAddress;
@@ -27,11 +30,14 @@ import java.security.SecureRandom;
 import java.util.Collections;
 import java.util.Enumeration;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * On-demand LAN HTTP upload server for transferring personal photos and local MP3/audio tracks
@@ -39,21 +45,27 @@ import java.util.concurrent.Executors;
  *
  * Security & resource safeguards:
  *  - Starts ONLY when the user opens the QR Upload modal; stops immediately on close / onPause / onDestroy.
- *  - Requires a fresh per-session 6-digit random token (embedded in QR URL, checked in constant time).
+ *  - Binds exclusively to the single detected LAN IPv4 address (never 0.0.0.0).
+ *  - Requires a fresh per-session 6-digit random PIN (checked in constant time) and shuts down the
+ *    server immediately after 5 consecutive failed PIN attempts (HTTP 429 lockout).
  *  - Streams uploads directly to disk with an 8 KB buffer (zero OOM on 1.31 GB RAM TV).
  *  - Enforces extension allowlist, filename sanitization, 30 MB per-file cap, and 20 MB free-space reserve.
- *  - Delete endpoint only removes files present in LocalMediaRepository's scanned photo/audio lists.
+ *  - Delete endpoint strictly permits deleting ONLY files recorded as uploaded by this QR upload server
+ *    (pre-existing camera/SD/internal files are read-only and return 403).
  */
 public class LocalUploadServer {
     private static final String TAG = "SharpHome";
     private static final int DEFAULT_PORT = 8765;
     private static final int MAX_PORT_TRIES = 10;
+    private static final int MAX_AUTH_FAILURES = 5;
     private static final long MAX_UPLOAD_BYTES = 30L * 1024L * 1024L; // 30 MB per file
     private static final long MIN_FREE_RESERVE_BYTES = 20L * 1024L * 1024L; // Keep 20 MB free
     private static final int SOCKET_TIMEOUT_MS = 30000;
+    private static final String UPLOAD_MANIFEST_NAME = "qr_uploaded_files.txt";
 
     public interface UploadListener {
         void onMediaChanged(String action, String filename, int photoCount, int trackCount);
+        void onServerLockedOut();
     }
 
     private final Context context;
@@ -61,6 +73,9 @@ public class LocalUploadServer {
     private final Handler uiHandler;
     private final UploadListener listener;
     private final SecureRandom secureRandom = new SecureRandom();
+    private final AtomicInteger failedAuthCount = new AtomicInteger(0);
+    private final Object manifestLock = new Object();
+    private final Set<String> uploadedCanonicalPaths = new HashSet<>();
 
     private ServerSocket serverSocket;
     private Thread acceptThread;
@@ -81,6 +96,7 @@ public class LocalUploadServer {
         this.mediaRepo = mediaRepo;
         this.uiHandler = uiHandler;
         this.listener = listener;
+        loadUploadedManifest();
     }
 
     public synchronized String startServer() {
@@ -92,11 +108,18 @@ public class LocalUploadServer {
             return buildStatusJson("NO_NETWORK");
         }
 
+        InetAddress bindAddr;
+        try {
+            bindAddr = InetAddress.getByName(ip);
+        } catch (Exception e) {
+            return buildStatusJson("NO_NETWORK");
+        }
+
         ServerSocket bound = null;
         int chosenPort = 0;
         for (int p = DEFAULT_PORT; p < DEFAULT_PORT + MAX_PORT_TRIES; p++) {
             try {
-                ServerSocket ss = new ServerSocket(p);
+                ServerSocket ss = new ServerSocket(p, 16, bindAddr);
                 ss.setReuseAddress(true);
                 bound = ss;
                 chosenPort = p;
@@ -123,6 +146,7 @@ public class LocalUploadServer {
         activePort = chosenPort;
         activeToken = token;
         cachedQrSvg = qrSvg;
+        failedAuthCount.set(0);
         running = true;
         clientPool = Executors.newFixedThreadPool(4);
 
@@ -258,28 +282,19 @@ public class LocalUploadServer {
             }
 
             if ("GET".equals(method) && "/api/info".equals(path)) {
-                if (!verifyToken(query, headers)) {
-                    sendJson(out, 403, "Forbidden", "{\"error\":\"INVALID_TOKEN\"}");
-                    return;
-                }
+                if (!checkAuthOrLockout(query, headers, out)) return;
                 sendJson(out, 200, "OK", buildApiInfoJson());
                 return;
             }
 
             if ("POST".equals(method) && "/api/upload".equals(path)) {
-                if (!verifyToken(query, headers)) {
-                    sendJson(out, 403, "Forbidden", "{\"error\":\"INVALID_TOKEN\"}");
-                    return;
-                }
+                if (!checkAuthOrLockout(query, headers, out)) return;
                 handleUploadPost(in, out, query, headers);
                 return;
             }
 
             if ("POST".equals(method) && "/api/delete".equals(path)) {
-                if (!verifyToken(query, headers)) {
-                    sendJson(out, 403, "Forbidden", "{\"error\":\"INVALID_TOKEN\"}");
-                    return;
-                }
+                if (!checkAuthOrLockout(query, headers, out)) return;
                 handleDeletePost(out, query);
                 return;
             }
@@ -290,6 +305,32 @@ public class LocalUploadServer {
         } finally {
             try { sock.close(); } catch (IOException ignored) {}
         }
+    }
+
+    private boolean checkAuthOrLockout(Map<String, String> query, Map<String, String> headers, OutputStream out) throws IOException {
+        if (verifyToken(query, headers)) {
+            failedAuthCount.set(0);
+            return true;
+        }
+        int fails = failedAuthCount.incrementAndGet();
+        try { Thread.sleep(250); } catch (InterruptedException ignored) {}
+        if (SharpHomeLogic.shouldLockOutUploadServer(fails, MAX_AUTH_FAILURES)) {
+            Log.w(TAG, "LocalUploadServer: " + fails + " consecutive failed PIN attempts -> shutting down server");
+            sendJson(out, 429, "Too Many Requests", "{\"error\":\"AUTH_LOCKED\"}");
+            stopServer();
+            if (listener != null) {
+                uiHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        listener.onServerLockedOut();
+                    }
+                });
+            }
+            return false;
+        }
+        int remaining = Math.max(0, MAX_AUTH_FAILURES - fails);
+        sendJson(out, 403, "Forbidden", "{\"error\":\"INVALID_TOKEN\",\"remaining\":" + remaining + "}");
+        return false;
     }
 
     private boolean verifyToken(Map<String, String> query, Map<String, String> headers) {
@@ -380,6 +421,7 @@ public class LocalUploadServer {
         }
 
         Log.i(TAG, "LocalUploadServer saved " + destFile.getAbsolutePath() + " (" + contentLength + " bytes)");
+        recordTrackedUpload(destFile);
         if (isPhoto) {
             mediaRepo.clearPhotoQueue();
         }
@@ -421,16 +463,94 @@ public class LocalUploadServer {
             sendJson(out, 404, "Not Found", "{\"error\":\"FILE_NOT_FOUND\"}");
             return;
         }
+        if (!isTrackedUpload(matched)) {
+            Log.w(TAG, "LocalUploadServer blocked delete of non-QR-uploaded file: " + matched.getAbsolutePath());
+            sendJson(out, 403, "Forbidden", "{\"error\":\"DELETE_PROTECTED_FILE\"}");
+            return;
+        }
         if (!matched.delete()) {
             sendJson(out, 403, "Forbidden", "{\"error\":\"DELETE_DENIED\"}");
             return;
         }
+        removeTrackedUpload(matched);
         if (isPhoto) {
             mediaRepo.clearPhotoQueue();
         }
         Log.i(TAG, "LocalUploadServer deleted " + matched.getAbsolutePath());
         notifyMediaChanged("delete", matched.getName());
         sendJson(out, 200, "OK", "{\"ok\":true}");
+    }
+
+    private void loadUploadedManifest() {
+        File mf = new File(context.getFilesDir(), UPLOAD_MANIFEST_NAME);
+        if (!mf.exists() || !mf.isFile()) return;
+        synchronized (manifestLock) {
+            uploadedCanonicalPaths.clear();
+            try (BufferedReader br = new BufferedReader(new InputStreamReader(new FileInputStream(mf), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = br.readLine()) != null) {
+                    String trimmed = line.trim();
+                    if (!trimmed.isEmpty()) {
+                        uploadedCanonicalPaths.add(trimmed);
+                    }
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "loadUploadedManifest warning: " + e.getMessage());
+            }
+        }
+    }
+
+    private void saveUploadedManifestLocked() {
+        File mf = new File(context.getFilesDir(), UPLOAD_MANIFEST_NAME);
+        File tmp = new File(context.getFilesDir(), UPLOAD_MANIFEST_NAME + ".tmp");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            StringBuilder sb = new StringBuilder();
+            for (String p : uploadedCanonicalPaths) {
+                sb.append(p).append('\n');
+            }
+            fos.write(sb.toString().getBytes(StandardCharsets.UTF_8));
+            fos.flush();
+        } catch (Exception e) {
+            tmp.delete();
+            return;
+        }
+        if (mf.exists()) mf.delete();
+        tmp.renameTo(mf);
+    }
+
+    private String safeCanonicalPath(File f) {
+        if (f == null) return "";
+        try {
+            return f.getCanonicalPath();
+        } catch (Exception e) {
+            return f.getAbsolutePath();
+        }
+    }
+
+    private void recordTrackedUpload(File f) {
+        String cp = safeCanonicalPath(f);
+        if (cp.isEmpty()) return;
+        synchronized (manifestLock) {
+            uploadedCanonicalPaths.add(cp);
+            saveUploadedManifestLocked();
+        }
+    }
+
+    private void removeTrackedUpload(File f) {
+        String cp = safeCanonicalPath(f);
+        if (cp.isEmpty()) return;
+        synchronized (manifestLock) {
+            if (uploadedCanonicalPaths.remove(cp)) {
+                saveUploadedManifestLocked();
+            }
+        }
+    }
+
+    private boolean isTrackedUpload(File f) {
+        String cp = safeCanonicalPath(f);
+        synchronized (manifestLock) {
+            return SharpHomeLogic.isPathAllowedForQrDelete(cp, uploadedCanonicalPaths);
+        }
     }
 
     private void notifyMediaChanged(final String action, final String filename) {
@@ -461,7 +581,7 @@ public class LocalUploadServer {
                 JSONObject item = new JSONObject();
                 item.put("name", f.getName());
                 item.put("size", f.length());
-                item.put("deletable", f.canWrite());
+                item.put("deletable", isTrackedUpload(f) && f.canWrite());
                 photosArr.put(item);
             }
             JSONArray tracksArr = new JSONArray();
@@ -469,7 +589,7 @@ public class LocalUploadServer {
                 JSONObject item = new JSONObject();
                 item.put("name", f.getName());
                 item.put("size", f.length());
-                item.put("deletable", f.canWrite());
+                item.put("deletable", isTrackedUpload(f) && f.canWrite());
                 tracksArr.put(item);
             }
             root.put("photos", photosArr);
@@ -633,7 +753,7 @@ public class LocalUploadServer {
                 + "sd:'SD 卡・可用 ',internal:'內建儲存・可用 ',"
                 + "del:'刪除',confirmDel:'確定要從電視刪除這個檔案嗎？\\n',"
                 + "empty:'尚無檔案',uploading:'上傳中 ',done:'✅ 全部上傳完成！',"
-                + "badPin:'❌ 安全碼錯誤，請核對電視畫面。',err:'❌ 上傳失敗：'"
+                + "badPin:'❌ 安全碼錯誤，請核對電視畫面。',lockedPin:'🔒 安全碼連續錯誤 5 次，電視端傳輸服務已自動關閉。',err:'❌ 上傳失敗：'"
                 + "}:{"
                 + "sub:'Upload personal photos & MP3 tracks directly to Sharp Home Photo Frame (max 30 MB/file)',"
                 + "pin:'Enter the 6-digit security PIN shown on your TV screen:',"
@@ -642,7 +762,7 @@ public class LocalUploadServer {
                 + "sd:'SD Card · Free ',internal:'TV Storage · Free ',"
                 + "del:'Delete',confirmDel:'Delete this file from TV?\\n',"
                 + "empty:'No files yet',uploading:'Uploading ',done:'✅ All files uploaded!',"
-                + "badPin:'❌ Invalid PIN. Check your TV screen.',err:'❌ Upload failed: '"
+                + "badPin:'❌ Invalid PIN. Check your TV screen.',lockedPin:'🔒 5 failed PIN attempts. Server stopped on TV.',err:'❌ Upload failed: '"
                 + "};"
                 + "document.getElementById('subtitle').textContent=T.sub;"
                 + "document.getElementById('pinHint').textContent=T.pin;"
@@ -661,7 +781,7 @@ public class LocalUploadServer {
                 + "if(it.deletable){var b=document.createElement('button');b.className='del-btn';b.textContent=T.del;b.onclick=function(){if(!confirm(T.confirmDel+it.name))return;fetch('/api/delete?t='+encodeURIComponent(token)+'&type='+type+'&name='+encodeURIComponent(it.name),{method:'POST'}).then(loadInfo);};row.appendChild(b);}"
                 + "el.appendChild(row);});}"
                 + "function loadInfo(){if(!token){showPin();return;}"
-                + "fetch('/api/info?t='+encodeURIComponent(token)).then(function(r){if(r.status===403){token='';sessionStorage.removeItem('sh_token');showPin(T.badPin);throw 'AUTH';}return r.json();}).then(function(d){"
+                + "fetch('/api/info?t='+encodeURIComponent(token)).then(function(r){if(r.status===429){token='';sessionStorage.removeItem('sh_token');showPin(T.lockedPin);throw 'LOCKED';}if(r.status===403){token='';sessionStorage.removeItem('sh_token');showPin(T.badPin);throw 'AUTH';}return r.json();}).then(function(d){"
                 + "sessionStorage.setItem('sh_token',token);"
                 + "document.getElementById('pinWrap').style.display='none';document.getElementById('uploadWrap').style.display='block';"
                 + "document.getElementById('photosCard').style.display='block';document.getElementById('tracksCard').style.display='block';"

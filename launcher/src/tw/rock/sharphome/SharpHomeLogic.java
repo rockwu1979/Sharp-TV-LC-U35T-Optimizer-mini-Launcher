@@ -291,6 +291,54 @@ public final class SharpHomeLogic {
     }
 
     /**
+     * Normalizes a captured Android SCREEN_OFF_TIMEOUT value (ms) into a safe finite timeout
+     * to restore when leaving Sharp Home (onPause). Rejects sentinel values like Integer.MAX_VALUE
+     * (never sleep) or 10s auto-power-off trigger values, falling back to 20 minutes (1,200,000 ms).
+     */
+    public static int sanitizeBackgroundScreenTimeoutMs(int rawTimeoutMs) {
+        final int DEFAULT_STOCK_TIMEOUT_MS = 20 * 60 * 1000; // 20 min Android TV default
+        final int MIN_SAFE_MS = 60 * 1000;                   // >= 1 min (ignores 10s sleep trigger)
+        final int MAX_SAFE_MS = 4 * 60 * 60 * 1000;          // <= 4 hours (ignores MAX_VALUE / never)
+        if (rawTimeoutMs >= MIN_SAFE_MS && rawTimeoutMs <= MAX_SAFE_MS) {
+            return rawTimeoutMs;
+        }
+        return DEFAULT_STOCK_TIMEOUT_MS;
+    }
+
+    /**
+     * Resolves a safe finite Android TV sleep_timeout (ms) when leaving Sharp Home (onPause),
+     * so idling in another app or HDMI input can still enter standby instead of staying awake forever.
+     */
+    public static int resolveBackgroundSleepTimeoutMs(int rawSleepTimeoutMs, int fallbackScreenTimeoutMs) {
+        final int MIN_SAFE_MS = 60 * 1000;
+        final int MAX_SAFE_MS = 4 * 60 * 60 * 1000;
+        if (rawSleepTimeoutMs >= MIN_SAFE_MS && rawSleepTimeoutMs <= MAX_SAFE_MS) {
+            return rawSleepTimeoutMs;
+        }
+        return sanitizeBackgroundScreenTimeoutMs(fallbackScreenTimeoutMs);
+    }
+
+    /**
+     * Returns true once failed PIN attempts on the LAN QR upload server reach or exceed maxFailures,
+     * triggering immediate server shutdown to block brute-force guessing.
+     */
+    public static boolean shouldLockOutUploadServer(int failedAttempts, int maxFailures) {
+        return maxFailures > 0 && failedAttempts >= maxFailures;
+    }
+
+    /**
+     * Returns true ONLY if candidateCanonicalPath is explicitly present in the set of files
+     * uploaded by Sharp Home's QR upload server (protecting pre-existing camera/SD files).
+     */
+    public static boolean isPathAllowedForQrDelete(String candidateCanonicalPath, java.util.Set<String> trackedCanonicalPaths) {
+        if (candidateCanonicalPath == null || candidateCanonicalPath.isEmpty()
+                || trackedCanonicalPaths == null || trackedCanonicalPaths.isEmpty()) {
+            return false;
+        }
+        return trackedCanonicalPaths.contains(candidateCanonicalPath);
+    }
+
+    /**
      * Checks whether a colon-separated Android secure setting (e.g. enabled_accessibility_services)
      * contains the exact service component entry. Used by BootReceiver to stay inert after -KeepApp restore.
      */

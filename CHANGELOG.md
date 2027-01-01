@@ -2,7 +2,7 @@
 
 # Changelog
 
-Complete release history for **Sharp TV LC-U35T Optimizer & Sharp Home (`tw.rock.sharphome`)** from `v1.0.0` through `v1.9.0`, with UTC+8 timestamps and the **external AI static source-code review (Claude, not device-verified)** timeline.
+Complete release history for **Sharp TV LC-U35T Optimizer & Sharp Home (`tw.rock.sharphome`)** from `v1.0.0` through `v1.9.1`, with UTC+8 timestamps and the **external AI static source-code review (Claude, not device-verified)** timeline.
 
 ## Development & External Source-Review Timeline (UTC+8)
 
@@ -22,6 +22,30 @@ Complete release history for **Sharp TV LC-U35T Optimizer & Sharp Home (`tw.rock
 | **`2027-01-01 23:33`** | **🔍 External Static Diff Review of `v1.8.0` (Not Device-Verified)** | Confirmed all `v1.8.0` security & feature claims match source; flagged remaining script-layer & UX polish items (`.gitignore` backup entry, device model guard, backup JSON injection validation, build exit codes, `-KeepApp` revocation, album art bounds cap, Photo Frame double-dimming, full `localStorage` validation, All Apps pagination, and stale README copy) |
 | `2027-01-01 23:40` | **`v1.8.1`** | Resolved all 10 remaining script, security, UX & documentation items (71 PowerShell/E2E + 56 Java = 127 checks passing) and synced real TV + GitHub Release |
 | `2027-01-02 01:48` | **`v1.9.0`** | Added offline SD/TV Personal Photo Frame + native `OMX.google.*` / `AudioTrack` MP3/FLAC playback, on-demand offline QR Code LAN HTTP Uploader, 8-slot usage-ranked dynamic dock, public-popularity Spotify Top 50 & SmartTube Top-Viewed Music modes, and 148 passing checks (verified on real Sharp LC-U35T) |
+| **`2027-01-02 02:11`** | **🔍 Multi-AI Static Review of `v1.9.0` (Claude / Muse / ChatGPT, Not Device-Verified)** | Claude executed 77 Java tests (all passed) and identified 3 actionable hardening gaps: missing sleep-timeout restore on `onPause()`, unbounded 6-digit PIN attempts & `0.0.0.0` socket binding, and `POST /api/delete` covering pre-existing non-uploaded files |
+| `2027-01-02 02:30` | **`v1.9.1`** | Resolved all 3 review findings with real-TV verification: finite sleep-timeout restore on `onPause()`, single-LAN-IP socket binding + 5-strike PIN lockout (`HTTP 429` + immediate shutdown), QR-upload-only delete whitelist (`HTTP 403` for pre-existing files), and 155 passing checks (71 PowerShell/E2E + 84 Java) |
+
+---
+
+## [v1.9.1] — 2027-01-02 02:30 (`versionCode=33`)
+
+Addresses all 3 security and lifecycle findings raised during the `v1.9.0` multi-AI static reviews, each verified step-by-step on real Sharp LC-U35T hardware:
+
+- **Restore finite sleep timeout on leaving Sharp Home (`PowerController.onActivityPause`)**:
+  - Persists the TV's original finite `SCREEN_OFF_TIMEOUT` and `sleep_timeout` (falling back to Android TV's 20-minute `1,200,000 ms` default if already infinite or `10 s` via `SharpHomeLogic.sanitizeBackgroundScreenTimeoutMs` / `resolveBackgroundSleepTimeoutMs`).
+  - Restores both finite timeouts on `MainActivity.onPause()` (except during transient Photo Frame music handoffs and active Auto Power-Off countdowns) so idling in SmartTube or HDMI still sleeps; re-applies Sharp Home foreground timers on `onResume()`.
+  - *Real-TV verified*: Foreground `2147483647 / -1` → SmartTube (`onPause`) `1200000 / 1200000` → Home (`onResume`) `2147483647 / -1`.
+- **PIN 5-strike brute-force lockout & single-LAN-IP socket binding (`LocalUploadServer.java`)**:
+  - Changed `ServerSocket` binding from wildcard `0.0.0.0` to the single detected LAN IPv4 address (`new ServerSocket(p, 16, InetAddress.getByName(ip))`), verified via `netstat` (`::ffff:<LAN_IP>:8765 LISTEN`).
+  - Added `failedAuthCount` with 250 ms failure backoff and hard lockout at **5 consecutive wrong PIN attempts**: returns `HTTP 429 Too Many Requests`, immediately calls `stopServer()`, and pushes `onUploadServerLockedOut()` to close the TV QR modal with a warning toast.
+  - *Real-TV verified*: 4 wrong PINs → `403`, 5th → `429` + immediate shutdown, 6th request (even with the formerly valid PIN) fails to connect and `LISTEN` socket disappears.
+- **Strict QR-upload-only delete whitelist (`qr_uploaded_files.txt`)**:
+  - Tracks canonical paths of files saved via `LocalUploadServer` in app-private storage (`SharpHomeLogic.isPathAllowedForQrDelete`).
+  - `/api/info` marks pre-existing SD/camera photos `deletable: false`; `POST /api/delete` blocks deleting any file not uploaded by the QR uploader with `HTTP 403 DELETE_PROTECTED_FILE`.
+  - *Real-TV verified*: Pre-existing SD photos return `deletable=False` and `HTTP 403` on delete; newly QR-uploaded test file returns `deletable=True` and `HTTP 200` on delete.
+- **Transparent documentation & expanded tests**:
+  - Added clear trusted-home-LAN cleartext HTTP notice in both QR modal and READMEs, plus best-effort disclaimer for SmartTube UI automation.
+  - Added 7 new Java unit assertions covering sleep timeout sanitization, PIN lockout threshold, and delete whitelist enforcement (**71 PowerShell / Mock ADB E2E + 84 Java = 155 passing checks**).
 
 ---
 

@@ -2,7 +2,7 @@
 
 # 版本更新紀錄（Changelog）
 
-本文件完整記錄 **Sharp TV LC-U35T Optimizer & Sharp Home（`tw.rock.sharphome`）** 自初版 `v1.0.0` 至 `v1.9.0` 的每一個版本更新細項、真實時間戳（UTC+8 台灣時間）與 **外部 AI 原始碼審查（Claude，未實機驗證）** 歷程。
+本文件完整記錄 **Sharp TV LC-U35T Optimizer & Sharp Home（`tw.rock.sharphome`）** 自初版 `v1.0.0` 至 `v1.9.1` 的每一個版本更新細項、真實時間戳（UTC+8 台灣時間）與 **外部 AI 原始碼審查（Claude，未實機驗證）** 歷程。
 
 ## 開發與外部原始碼審查時間軸總覽（UTC+8）
 
@@ -22,6 +22,30 @@
 | **`2027-01-01 23:33`** | **🔍 外部靜態 Diff 審查 `v1.8.0`（未實機驗證）** | 逐檔核實 `v1.8.0` 宣稱之安全修復全部屬實無灌水；指出剩餘 10 項腳本層與 UI 細節（`.gitignore`、裝置型號防呆、備份 JSON 防注入、build 退出碼、`-KeepApp` 撤權、封面圖上限、亮度雙套、設定型別驗證、All Apps 分頁與 README 舊文案） |
 | `2027-01-01 23:40` | **`v1.8.1`** | 一次修補全部 10 項剩餘腳本安全、UI 與文件細節（71 項 PowerShell/E2E + 56 項 Java = 127 項全過），同步更新實機與 GitHub Release |
 | `2027-01-02 01:48` | **`v1.9.0`** | 新增本機 SD/電視個人相片輪播＋原生 `OMX.google.*`/`AudioTrack` 離線 MP3/FLAC 播放、隨開即用離線 QR 掃碼區網 HTTP 上傳、8 格智慧動態程式列、Spotify 熱門榜與 SmartTube 公開觀看數最高音樂模式，實機三模式效能驗證與 148 項測試全過 |
+| **`2027-01-02 02:11`** | **🔍 多方靜態審查 `v1.9.0`（Claude / Muse / ChatGPT，未實機驗證）** | Claude 實跑 77 項 Java 單測全過，三方共同指出 3 項關鍵邊界：`onPause` 離開首頁後未恢復休眠逾時、6 位數 PIN 無錯誤次數限制且綁定 `0.0.0.0`、刪除 API 涵蓋非本功能上傳之既有相片 |
+| `2027-01-02 02:30` | **`v1.9.1`** | 逐項修補全部 3 項審查發現並於 Sharp LC-U35T 實機驗收通過：`onPause` 恢復有限休眠、單一區網 IP 綁定＋PIN 錯 5 次即關埠（`HTTP 429`）、刪除權限嚴格限定 QR 上傳白名單（原圖回 `403`），全套 155 項測試全過（71 PowerShell/E2E + 84 Java） |
+
+---
+
+## [v1.9.1] — 2027-01-02 02:30（`versionCode=33`）
+
+逐項修補 `v1.9.0` 多方靜態審查指出的 3 項安全性與生命週期邊界，且每一項皆於 Sharp LC-U35T 實機讀回與 HTTP 攻防驗收通過：
+
+- **離開首頁自動恢復有限休眠逾時（`PowerController.onActivityPause`）**：
+  - 首次啟動時記錄並持久化系統原本有限的 `SCREEN_OFF_TIMEOUT` 與 `sleep_timeout`（若原值已是 `MAX_VALUE` 或 `10s`，透過 `SharpHomeLogic.sanitizeBackgroundScreenTimeoutMs` / `resolveBackgroundSleepTimeoutMs` 安全回退為 Android TV 預設 20 分鐘 `1,200,000 ms`）。
+  - 於 `MainActivity.onPause()` 離開首頁（排除電子相框跳轉音樂返回與自動關機進行中）自動寫回有限休眠時間，避免切去 SmartTube 或 HDMI 睡著螢幕整晚常亮；回到 `onResume()` 時重新接管。
+  - *實機驗收*：前景 `2147483647 / -1` → 切進 SmartTube `1200000 / 1200000` → 回首頁 `2147483647 / -1`。
+- **PIN 連續錯 5 次立即關埠鎖定＋單一區網介面綁定（`LocalUploadServer.java`）**：
+  - 將 `ServerSocket` 由萬用 `0.0.0.0` 改為只綁定偵測到的單一區網 IPv4 位址（實機 `netstat` 確認為 `::ffff:<LAN_IP>:8765 LISTEN`）。
+  - 加入失敗計數器與 250ms 退避延遲，**連續錯 5 次立即回傳 `HTTP 429 Too Many Requests`、關閉伺服器埠號**，並通知電視前端自動關閉 QR 彈窗與跳警示 Toast。
+  - *實機驗收*：錯 PIN 第 1～4 次回 `403`、第 5 次回 `429` 並立即停止伺服器、第 6 次（即使帶原正確 PIN）無法連線且 `LISTEN` 埠號完全消失。
+- **刪除範圍嚴格限定 QR 本功能上傳檔案（`qr_uploaded_files.txt`）**：
+  - 於 App 私有目錄記錄經由 `LocalUploadServer` 上傳之檔案 `canonicalPath`（透過 `SharpHomeLogic.isPathAllowedForQrDelete` 驗證）。
+  - `/api/info` 對既有的相機／SD 卡相片標記 `deletable: false`，強制打 `POST /api/delete` 試刪非本功能上傳之檔案一律回傳 **`HTTP 403 DELETE_PROTECTED_FILE`**。
+  - *實機驗收*：原有 SD 卡 3 張相片皆 `deletable=False` 且刪原圖回 `403`；新由 QR 上傳之測試檔標 `deletable=True` 且刪除回 `200`。
+- **透明文件與測試擴充**：
+  - 於 QR 彈窗與中英文 README 明載「僅限受信任家庭區網（明文 HTTP）」警示與 SmartTube 介面自動化最佳努力（best-effort）說明。
+  - 新增 7 項 Java 單元測試（休眠正規化、PIN 鎖定門檻、刪除白名單），全套測試達 **71 項 PowerShell / Mock ADB + 84 項 Java = 155 項全過**。
 
 ---
 

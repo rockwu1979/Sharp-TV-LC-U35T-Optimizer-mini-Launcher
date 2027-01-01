@@ -199,6 +199,36 @@ public class SharpHomeLogicTest {
         check("parseViewCountFromText compares millions vs thousands accurately",
                 SharpHomeLogic.parseViewCountFromText("5200萬次觀看") > SharpHomeLogic.parseViewCountFromText("27萬次觀看"));
 
+        // 16. Background sleep timeout restore on leaving Sharp Home (v1.9.1)
+        check("sanitizeBackgroundScreenTimeoutMs keeps valid finite timeout",
+                SharpHomeLogic.sanitizeBackgroundScreenTimeoutMs(900000) == 900000);
+        check("sanitizeBackgroundScreenTimeoutMs replaces MAX_VALUE & 10s with 20m default",
+                SharpHomeLogic.sanitizeBackgroundScreenTimeoutMs(Integer.MAX_VALUE) == 1200000
+                && SharpHomeLogic.sanitizeBackgroundScreenTimeoutMs(10000) == 1200000
+                && SharpHomeLogic.sanitizeBackgroundScreenTimeoutMs(-1) == 1200000);
+        check("resolveBackgroundSleepTimeoutMs keeps finite value & falls back on -1",
+                SharpHomeLogic.resolveBackgroundSleepTimeoutMs(1800000, 1200000) == 1800000
+                && SharpHomeLogic.resolveBackgroundSleepTimeoutMs(-1, 900000) == 900000);
+
+        // 17. QR upload server PIN lockout & delete scope whitelist (v1.9.1)
+        check("shouldLockOutUploadServer allows attempts 1..4 and locks on 5th",
+                !SharpHomeLogic.shouldLockOutUploadServer(0, 5)
+                && !SharpHomeLogic.shouldLockOutUploadServer(4, 5)
+                && SharpHomeLogic.shouldLockOutUploadServer(5, 5)
+                && SharpHomeLogic.shouldLockOutUploadServer(6, 5));
+        java.util.Set<String> tracked = new java.util.HashSet<>(Arrays.asList(
+                "/storage/361D-07EB/Android/data/tw.rock.sharphome/files/Pictures/qr_01.jpg"));
+        check("isPathAllowedForQrDelete allows tracked QR upload only",
+                SharpHomeLogic.isPathAllowedForQrDelete(
+                        "/storage/361D-07EB/Android/data/tw.rock.sharphome/files/Pictures/qr_01.jpg", tracked));
+        check("isPathAllowedForQrDelete blocks pre-existing camera/SD photo",
+                !SharpHomeLogic.isPathAllowedForQrDelete("/storage/361D-07EB/Pictures/IMG_camera.jpg", tracked)
+                && !SharpHomeLogic.isPathAllowedForQrDelete("/sdcard/DCIM/Camera/IMG_001.jpg", tracked));
+        check("isPathAllowedForQrDelete rejects null/empty path or empty whitelist",
+                !SharpHomeLogic.isPathAllowedForQrDelete(null, tracked)
+                && !SharpHomeLogic.isPathAllowedForQrDelete("", tracked)
+                && !SharpHomeLogic.isPathAllowedForQrDelete("/any/file.jpg", new java.util.HashSet<String>()));
+
         System.out.println("Java unit tests summary: " + passed + " passed, " + failed + " failed.");
         if (failed > 0) {
             System.exit(1);
