@@ -1,200 +1,213 @@
-# Sharp LC-U35T（Android TV 6.0.1）老舊智慧電視深度優化與 Sharp Home 精簡首頁
+> **Language / 語言**: **English (Default)** | [繁體中文（台灣）](README.zh-TW.md)
 
-這是一套針對 **Sharp 4K 智慧電視（型號 `LC-U35T`，Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM）** 的完整系統健檢、效能微調、SmartTube 最佳化，以及專屬 **「Sharp Home（`tw.rock.sharphome` v1.7.1）」** 精簡首頁的開源專案。
+# Sharp LC-U35T (Android TV 6.0.1) Optimizer & Sharp Home Mini-Launcher
 
-所有系統調整皆在 **免 Root（Non-Root）** 環境下透過 ADB 完成；優化與啟用腳本在修改前會自動將電視原本的設定快照至 `backup_original_settings.json`，並可透過 [scripts/99_restore_sharp_tv.ps1](scripts/99_restore_sharp_tv.ps1) 讀回備份還原系統設定與移除 App（詳細還原邊界請見下方 [還原原廠狀態與邊界說明](#還原原廠狀態與邊界說明)）。
+A complete **non-root** diagnostics, performance tuning, SmartTube optimization, and custom ultra-lightweight **Sharp Home (`tw.rock.sharphome` v1.7.1)** TV launcher suite built specifically for legacy **Sharp 4K Android TV (`LC-U35T`, Android TV 6.0.1 / MediaTek MT5890 / 1.31 GB RAM)**.
 
-> **免編譯直接下載安裝**：前往 [Releases 頁面](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest) 下載最新簽名好的 `sharp_home.apk`（約 85 KB）。完整版本演進請見 [CHANGELOG.md](CHANGELOG.md)。
+All system adjustments run over ADB without root. Before modifying any setting, the optimization, enablement, and build/install scripts snapshot your TV's existing settings into `scripts/backup_original_settings.json` so [scripts/99_restore_sharp_tv.ps1](scripts/99_restore_sharp_tv.ps1) can restore recorded values and uninstall the launcher cleanly (see [Restore & Reversibility Boundaries](#restore--reversibility-boundaries)).
+
+> **Pre-built APK Download**: Grab the latest signed `sharp_home.apk` (~85 KB) from [GitHub Releases](https://github.com/rockwu1979/Sharp-TV-LC-U35T-Optimizer-mini-Launcher/releases/latest). Full version history: [CHANGELOG.md](CHANGELOG.md) | [繁體中文更新紀錄](CHANGELOG.zh-TW.md).
 
 > [!CAUTION]
-> **重要安全提醒（必讀）**：Sharp LC-U35T 的 Android 系統安全性修補停留在 **2018-08-05**。完成優化、安裝並確認一切運作正常後，**務必回到電視「設定 → 開發人員選項」關閉「網路偵錯 / USB 偵錯（5555 埠）」**，避免同區網內未授權的裝置透過 ADB 存取您的電視。
+> **Security Notice (Read First)**: The Sharp LC-U35T Android security patch level is frozen at **2018-08-05**. After completing optimization, installation, and verification, **turn OFF Network Debugging / USB Debugging (TCP port 5555)** under **TV Settings → Developer Options** so unauthorized devices on your LAN cannot access ADB.
 
 ---
 
-## 實機畫面預覽
+## Live TV Screenshots
 
-| Spotify 內嵌迷你播放卡（夕陽晚霞） | Sharp Home 專屬設定頁面 |
+| Embedded Spotify Mini Media Card (Sunset) | Sharp Home Settings Modal |
 | :---: | :---: |
-| ![Spotify 內嵌迷你播放卡](docs/screenshots/home_v140_spotify_card.png) | ![Sharp Home 設定頁面](docs/screenshots/home_v160_settings.png) |
+| ![Spotify Mini Media Card](docs/screenshots/home_v140_spotify_card.png) | ![Sharp Home Settings](docs/screenshots/home_v160_settings.png) |
 
-| 電子相框模式（隱藏程式列＋調暗＋30 秒換圖＋背景音樂） | 超纖細暗色系右側一週天氣欄（世界城市夜景） |
+| Photo Frame Mode (Hidden Dock + Dimmed + 30s Slideshow + Music) | Ultra-Slim Dark 7-Day Forecast Panel (City Night) |
 | :---: | :---: |
-| ![電子相框模式](docs/screenshots/home_v150_photoframe.png) | ![世界城市夜景](docs/screenshots/home_v134_live.png) |
+| ![Photo Frame Mode](docs/screenshots/home_v150_photoframe.png) | ![City Night Wallpaper](docs/screenshots/home_v134_live.png) |
 
 ---
 
-## 硬體規格與瓶頸診斷
+## Hardware Profile & Bottleneck Diagnosis
 
-| 項目 | 實測規格 / 瓶頸發現 |
+| Component | Observed Specs / Bottlenecks |
 | :--- | :--- |
-| 電視型號 | Sharp `LC-U35T`（Android TV 6.0.1 / API 23 / 安全性修補 2018-08-05） |
-| 處理器 SoC | MediaTek `MT5890`（4 核心 ARMv7 **32-bit**：2× Cortex-A17 + 2× Cortex-A7） |
-| 實體記憶體 | 可用 RAM 僅 **1.31 GB**（`1370620 kB`）+ 283 MB ZRAM |
-| 螢幕與渲染 | 物理 1920×1080（`lcd_density=320`，WebView CSS 邏輯解析度 `960×540`） |
-| 影片硬解上限 | MediaTek 硬解器上限為 `1,105,920 blocks/s`（4K 僅達 ~34fps；1080p 60fps AVC 最穩） |
-| 憑證過期問題 | 系統 `/system/etc/security/cacerts/` 停留在 2018 年，缺少 Let's Encrypt (`ISRG Root X1`) 與 Google Trust Services (`GTS Root R1~R4`)，導致現代天氣與圖庫 HTTPS 連線報 `ERR_CERT_AUTHORITY_INVALID` |
+| TV Model | Sharp `LC-U35T` (Android TV 6.0.1 / API 23 / Security Patch `2018-08-05`) |
+| SoC | MediaTek `MT5890` (Quad-core ARMv7 **32-bit**: 2× Cortex-A17 + 2× Cortex-A7) |
+| Memory | **1.31 GB** usable RAM (`1370620 kB`) + 283 MB ZRAM |
+| Display / WebView | Physical 1920×1080 (`lcd_density=320`, WebView logical CSS viewport `960×540`) |
+| Hardware Video Decode | MediaTek decoder ceiling `1,105,920 blocks/s` (~34 fps max at 4K; **1080p 60fps AVC** is the sweet spot) |
+| Expired Root CA Store | `/system/etc/security/cacerts/` dates back to 2018, missing Let's Encrypt (`ISRG Root X1`) and Google Trust Services (`GTS Root R1–R4`), causing modern HTTPS weather/wallpaper APIs to fail with `ERR_CERT_AUTHORITY_INVALID` |
 
 ---
 
-## 完整優化流程（四階段）
+## Four-Stage Optimization Workflow
 
-### 階段一：ADB 連線與系統唯讀健檢
-1. 電視進入 **設定 → 關於 → 連續按 7 次版本號碼** 開啟開發人員選項，再啟用 **網路偵錯 / USB 偵錯**。
-2. 執行唯讀健檢腳本蒐集硬體、記憶體、編碼器與常駐服務狀態：
+### Stage 1: ADB Connection & Read-Only Health Check
+1. On the TV, open **Settings → About → press Build Number 7 times** to unlock Developer Options, then enable **Network Debugging / USB Debugging**.
+2. Run the read-only diagnostics script to capture hardware, memory, codec, and service telemetry:
    ```powershell
-   .\scripts\01_collect_health_check.ps1 -TvIp <電視區網IP>
+   .\scripts\01_collect_health_check.ps1 -TvIp <TV_LAN_IP>
    ```
 
-### 階段二：底層系統瘦身與自動備份效能微調
-執行系統優化腳本（腳本會在改動前自動備份原值至 `backup_original_settings.json`，並於每項設定寫入後讀回驗證；若確認電視走有線網路 `eth0`，可加上 `-DisableWifi` 停止背景每 15 秒空掃 Wi-Fi，腳本會先驗證該 IP 確為啟用中的 `eth0`，若誤用於 Wi-Fi 連線將自動中止不改動任何設定）：
+### Stage 2: Reversible System Tuning (with Auto-Backup & Wired `eth0` Guard)
+Run the optimization script. Before changing any value, it saves a snapshot to `scripts/backup_original_settings.json` and verifies every write via readback (including Android 6 remote exit-code extraction via `; echo __ADB_RC=$?`).
+
+If your TV uses wired Ethernet (`eth0`), pass `-DisableWifi` to stop background Wi-Fi scanning every 15 seconds. The script checks `ip addr show eth0` first and **aborts with zero changes** if the target IP is not bound to an active `UP` wired `eth0` interface:
 ```powershell
-.\scripts\02_optimize_sharp_tv.ps1 -TvIp <電視區網IP> -DisableWifi
+.\scripts\02_optimize_sharp_tv.ps1 -TvIp <TV_LAN_IP> -DisableWifi
 ```
-主要優化項目：
-- 關閉背景 Wi-Fi / BLE 掃描與電視無用的定位服務（使用 Android 6 正統 `location_providers_allowed -gps` / `-network` 語法並讀回驗證）。
-- 系統介面與視窗轉場動畫加速為 `0.5x`。
-- 關閉按鍵觸控回饋、鎖屏／撥號音效、錯誤回報與安裝驗證器以減少背景喚醒。
-- 使用 `appops set <pkg> WAKE_LOCK ignore` 限制閒置系統服務背景喚醒。
-- （選用，需於電視手動操作）透過電視原生 **設定 → 應用程式 → 系統應用程式**「解除安裝更新 → 停用」已停服或吃記憶體的預載 App（Google Play 音樂、電影、遊戲、意見回饋、舊版 YouTube）。
-  > **Android 6.0.1 重要提醒**：Android 6 沒有 `cmd package install-existing`，請**勿**對系統 App 執行 `pm uninstall --user 0`，否則無法單獨還原；請一律使用原生設定「停用」搭配 `appops`。
+Key optimizations:
+- Disables background Wi-Fi / BLE scanning and unused TV location providers (using Android 6 `location_providers_allowed -gps` / `-network` syntax with readback verification).
+- Speeds up window and transition animation scales to `0.5x`.
+- Disables haptic feedback, lockscreen/DTMF sounds, error reporting, and package verifier overhead.
+- Applies `appops set <pkg> WAKE_LOCK ignore` (verified via readback) to idle system packages.
+- *(Optional, manual on TV UI)* Under **TV Settings → Apps → System Apps**, uninstall updates and **Disable** discontinued or memory-heavy preloaded apps (Google Play Music, Movies, Games, Feedback, legacy YouTube).
+  > **Android 6.0.1 Warning**: Android 6 lacks `cmd package install-existing`. **Never** run `pm uninstall --user 0` on system apps; always use the native TV Settings **Disable** button plus `appops`.
 
-### 階段三：SmartTube（`armeabi-v7a`）針對 MT5890 硬體微調
-安裝 **SmartTube Stable (`org.smarttube.stable`, `armeabi-v7a` 32-bit)** 後，依 MT5890 硬解與音軌實測特性套用以下設定，可同時改善 **當機 ANR、卡頓 lag、SABR 讀取異常與倍速播放無聲音**：
+### Stage 3: SmartTube (`armeabi-v7a`) Tuning for MT5890
+After installing **SmartTube Stable (`org.smarttube.stable`, `armeabi-v7a` 32-bit)**, apply these settings to eliminate ANR freezes, mid-stream buffering lag, SABR read errors, and silent playback at faster speeds:
 
-| 設定路徑 | 建議值 | 實測技術原因 |
+| Setting Path | Recommended Value | Technical Reason |
 | :--- | :--- | :--- |
-| 影片格式預設 | **1080p 60fps AVC** | MT5890 硬解 1080p AVC 負載遠低於 4K VP9，起播最穩定 |
-| 開發人員選項 → 偏好 AVC 大過 VP9 | **開啟** | 避開老舊 VP9 軟／硬解切換不穩問題 |
-| 開發人員選項 → 隧道式播放 | **關閉** | 隧道模式在 MT5890 換片易死鎖 `MediaCodec.createByCodecName` 導致 ANR，且鎖死 `DIRECT\|HW_AV_SYNC` 音軌造成倍速播放無聲音；關閉後回歸 `MIXER` 音軌 |
-| 影片緩衝區大小 | **高** | 搭配有線網路降低中段轉圈 lag |
-| 一般 → 網路設定 → 網路引擎 | **Cronet** | 取代 OkHttp，改善 SABR 串流讀取異常 |
-| 一般 → 背景播放 | **只有聲音 (按首頁鍵)** | 播音樂／Podcast 時按 Home 鍵退回 Sharp Home 持續背景出聲並顯示迷你播放卡 |
-| 使用者介面 → 卡片預覽 | **停用** | 降低 1.31 GB RAM 滑動卡片時的記憶體尖峰與掉幀 |
-| 自動幀率切換 (AFR) | **關閉** | 避免換片黑屏閃爍與音畫同步異常 |
+| Video Format Preset | **1080p 60fps AVC** | Far lower MT5890 load and faster startup than 4K VP9 |
+| Developer Options → Prefer AVC over VP9 | **ON** | Avoids unstable legacy VP9 decoder fallback |
+| Developer Options → Tunneled Playback | **OFF** | Tunneled mode deadlocks `MediaCodec.createByCodecName` on video switches (ANR) and forces `DIRECT\|HW_AV_SYNC` audio tracks that mute speed-changed playback; disabling restores `MIXER` audio |
+| Video Buffer Size | **High** | Eliminates mid-stream stalls over wired Ethernet |
+| General → Network → Network Engine | **Cronet** | Replaces OkHttp and resolves SABR stream read errors |
+| General → Background Playback | **Audio Only (on Home)** | Keeps audio/podcasts playing on Sharp Home's mini media card when pressing Home |
+| User Interface → Card Previews | **Disabled** | Reduces RAM spikes and frame drops on 1.31 GB RAM |
+| Auto Frame Rate (AFR) | **OFF** | Prevents black-screen flicker and A/V desync between clips |
 
-### 階段四：打造並部署專屬「Sharp Home」(`tw.rock.sharphome` v1.7.1)
+### Stage 4: Sharp Home Mini-Launcher (`tw.rock.sharphome` v1.7.1)
 
-專為老舊 Android TV 6.0.1 與 1.31 GB RAM 量身打造的極輕量電視首頁 App（[launcher/](launcher/)，約 85 KB）：
+A ~85 KB custom Android TV launcher ([launcher/](launcher/)) tailored for 1.31 GB RAM and Android 6.0.1:
 
-#### 核心特色
-- **正統 TLSv1.2 憑證驗證**：由 `SslHelper` 內嵌官方公開根憑證（Let's Encrypt `isrgrootx1.pem`、GlobalSign `globalsign_r4.der`、Google Trust Services `gts_roots.pem` 共 22 張），不跳過 TLS 憑證驗證。
-- **超纖細暗色系右側一週天氣預報＋大面積風景留白**：
-  - 直連免費 [Open-Meteo API](https://open-meteo.com/) 顯示高雄市即時天氣與 7 天預報（修改 [MainActivity.java](launcher/src/tw/rock/sharphome/MainActivity.java) 經緯度即可切換其他城市）。
-  - 右側採 `98px` 超纖細低調霧暗色系直列延伸至程式列上方。
-- **萬張級情境自動動態背景圖＋三層容錯離線輪播**：
-  - 由 `WallpaperRepository` 串接 **Wallhaven 公開寬螢幕免費圖庫 API**（`categories=100&purity=100&ratios=landscape&atleast=1920x1080&sorting=random`），內建 24 張洗牌佇列與跨重開 200 張歷史去重。
-  - **三層容錯保底**：Wallhaven → Pexels 備援圖庫 → **本機已快取 10 張 1080p 圖離線輪播**。
-  - 依天氣與時間自動切換 5 大情境：🌧️ 下雨優先、🌅 凌晨日出、🌇 下午黃昏、🌃 晚上世界夜景、🏞️ 白天晴朗。
-- **左下角內嵌「迷你媒體播放卡」（Spotify ＋ SmartTube 雙支援）**：
-  - 由 `MediaSessionMonitor` 搭配 `MediaBridgeService` 監聽 Android `MediaSession`，背景播放時自動浮出專輯封面／影片縮圖、標題、歌手／頻道、即時進度條與 4 顆遙控器控制鍵（Spotify 綠點／SmartTube 紅點）；沒播時完全隱藏。
-  - **跨 App 自動靜音切換**：從首頁開啟不同影音 App 時，自動停止並清理原本背景播放程式；按 **「⚡ 清理背景程式」** 亦可一鍵停止音樂並清除小卡釋放 RAM。
-  - 內建背景圖片降優先權、播音樂時跳過 4K 重壓縮、狀態節流與「假播放靜音」偵測喚醒。
-- **電子相框模式＋真正硬體休眠自動關機＋專屬設定頁**：
-  - 由 `PowerController` 管理亮度、螢幕常亮與自動待機；點選底部 **「Sharp 設定」** 可自訂自動進入電子相框時間（預設 5 分鐘）、自動關機待機時間（預設 30 分鐘）、相框亮度（預設 20%）、換圖間隔（預設 30 秒）、無音樂自動播 Spotify 開關，並可一鍵前往原廠系統設定。
-  - 自動關機觸發時會同步設 `screensaver_enabled=0`、`sleep_timeout=10000` 與 `screen_off_timeout=10000`，確保電視進入真正硬體待機（`Asleep`）而非 Google Backdrop 螢幕保護程式（`Dreaming`），下次喚醒自動恢復永不休眠。
-- **零殘影操作與免 Root 開機／待機自動導向**：
-  - 移除高斯模糊與位移動畫，左右連按零殘影。
-  - `BootReceiver` + `HomeGuardService` 處理冷開機防 Sharp HDMI/TV 蓋過、遙控器待機喚醒回首頁、實體 Home 鍵 0 秒瞬回首頁，主動點選「電視 / 訊號源」則自動放行。
+#### Key Features
+- **Proper TLSv1.2 Certificate Verification (`SslHelper`)**: Bundles 22 public root CAs (Let's Encrypt `isrgrootx1.pem`, GlobalSign `globalsign_r4.der`, Google Trust Services `gts_roots.pem`) with full TLS verification — never trust-all.
+- **Slim Dark Right-Side 7-Day Weather Panel + Open Landscape View**:
+  - Fetches live weather & 7-day forecast from [Open-Meteo API](https://open-meteo.com/) (edit coordinates in [MainActivity.java](launcher/src/tw/rock/sharphome/MainActivity.java) for your city).
+  - Compact `98px` muted dark right rail leaves maximum uncluttered space for scenic photography.
+- **Dynamic Context Wallpapers + Three-Tier Offline Fallback (`WallpaperRepository`)**:
+  - Pulls random landscape photos from the public **Wallhaven API** with a 24-image shuffled pool and persistent 200-ID deduplication across reboots.
+  - **Three-tier resilience**: Wallhaven → curated Pexels fallback → **offline rotation through up to 10 cached 1080p JPEGs** on disk when internet is unavailable.
+  - Automatically adapts across 5 contexts: 🌧️ Rain (priority), 🌅 Dawn/Sunrise, 🌇 Sunset/Dusk, 🌃 World City Nightscapes, 🏞️ Daytime Landscapes.
+- **Embedded Mini Media Card (`MediaSessionMonitor` + `MediaBridgeService`)**:
+  - Displays album art / video thumbnail, title, artist/channel, live progress bar, and 4 remote controls for **Spotify** (green dot) and **SmartTube** (red dot); hides completely when idle.
+  - **Auto-mutes previous player** when launching a different media app, and **⚡ Clean RAM** also stops active playback and clears the card.
+  - Mitigates legacy TV audio stutter via background thread priority, 1080p-preferred wallpaper selection during playback, 220ms UI throttling, and Spotify TV silent "ghost-playing" detection/recovery.
+- **Photo Frame Mode, True Hardware Auto Power-Off & Dedicated Settings (`PowerController`)**:
+  - Built-in **Sharp Settings** modal configures idle Photo Frame timer (default 5 min), Auto Power-Off timer (default 30 min), Photo Frame brightness (default 20%, 10%–100%), slideshow interval (default 30s), auto-start Spotify playlist toggle, instant preview, and quick link to Android TV Settings.
+  - On Auto Power-Off, sets `screensaver_enabled=0`, `sleep_timeout=10000`, and `screen_off_timeout=10000` so the TV enters true hardware standby (`Asleep`) rather than Google Backdrop (`Dreaming`), restoring keep-awake timeouts on next resume.
+- **Zero-Ghosting Mali GPU UI & Non-Root Home/Boot Guard**:
+  - Removes CSS blur and slide transitions for crisp, ghost-free D-pad navigation.
+  - `BootReceiver` + `HomeGuardService` handle cold-boot takeover protection against Sharp's `SmartCentralActivity`, standby wake return, and instant physical `KEYCODE_HOME` interception, while letting manual "TV / Input" launches pass through.
 
-#### 模組化專案結構
+#### Modular Project Layout
 ```text
 sharp-tv-optimizer/
 ├── launcher/
 │   ├── AndroidManifest.xml
-│   ├── build_and_install.ps1              # 免 Android Studio 建置、簽名與安全合併安裝腳本
-│   ├── assets/                            # index.html 與 22 張官方公開根憑證
+│   ├── build_and_install.ps1              # Gradle-free build, v1+v2 sign, auto-backup & service-merge install
+│   ├── assets/                            # index.html + 22 bundled public root CAs
 │   └── src/tw/rock/sharphome/
-│       ├── MainActivity.java              # Activity 生命週期、WebView、遙控器按鍵與薄型 TvBridge
-│       ├── SslHelper.java                 # 22 張內嵌公開根憑證與 TLSv1.2 HTTP 傳輸
-│       ├── WallpaperRepository.java       # Wallhaven 隨機池、1080p 降採樣、10 張 LRU 快取與離線輪播
-│       ├── MediaSessionMonitor.java       # Spotify/SmartTube 雙支援、假播放偵測與跨 App 靜音
-│       ├── PowerController.java           # 電子相框亮度、Spotify 自動起播返回與硬體休眠自動關機
-│       ├── SharpHomeLogic.java            # 零 Android 相依純 Java 核心邏輯（可供 JDK 直接單測）
-│       ├── HomeGuardService.java          # 無障礙服務：Home 鍵瞬回與開機／喚醒守護
-│       ├── BootReceiver.java              # 開機廣播接收器
-│       └── MediaBridgeService.java        # 通知監聽器橋接 MediaSession
+│       ├── MainActivity.java              # Activity lifecycle, WebView, remote keys & thin TvBridge
+│       ├── SslHelper.java                 # 22 bundled public root CAs & TLSv1.2 HTTP transport
+│       ├── WallpaperRepository.java       # Wallhaven pools, 1080p normalization, 10-file LRU & offline cache
+│       ├── MediaSessionMonitor.java       # Spotify/SmartTube sessions, ghost-play recovery & cross-app stop
+│       ├── PowerController.java           # Photo Frame brightness, Spotify auto-return & hardware standby
+│       ├── SharpHomeLogic.java            # Zero-Android-dependency pure Java logic (directly unit-tested)
+│       ├── HomeGuardService.java          # AccessibilityService for instant Home key & boot/wake guard
+│       ├── BootReceiver.java              # Boot broadcast receiver
+│       └── MediaBridgeService.java        # NotificationListenerService bridge for MediaSession access
 ├── scripts/
-│   ├── lib/adb_common.ps1                 # 共用嚴格 ADB 檢查、讀回驗證、冒號清單增刪、eth0 防呆與備份
-│   ├── 01_collect_health_check.ps1        # 唯讀系統健檢
-│   ├── 02_optimize_sharp_tv.ps1           # 自動備份＋系統微調（含 -DisableWifi 有線防呆）
-│   ├── 03_enable_sharp_home.ps1           # 安全合併啟用 Sharp Home 服務與權限
-│   └── 99_restore_sharp_tv.ps1            # 讀回原值備份、移除自己服務並預設解除安裝 Sharp Home
+│   ├── lib/adb_common.ps1                 # Android 6 __ADB_RC exit capture, verified readbacks, eth0 guard & backup
+│   ├── 01_collect_health_check.ps1        # Read-only TV diagnostics
+│   ├── 02_optimize_sharp_tv.ps1           # Auto-backup + verified tuning (with -DisableWifi eth0 guard)
+│   ├── 03_enable_sharp_home.ps1           # Non-destructive colon-list service merge & permission grants
+│   └── 99_restore_sharp_tv.ps1            # Restores backed-up values, removes only Sharp Home entries & uninstalls app
 ├── tests/
-│   ├── run_tests.ps1                      # PowerShell AST、adb_common 單測、Java 單測與安全掃描
-│   └── java/SharpHomeLogicTest.java       # SharpHomeLogic 純 Java 單元測試（38 項斷言）
-├── CHANGELOG.md                           # v1.0.0 ～ v1.7.0 完整版本更新細項
-└── README.md
+│   ├── run_tests.ps1                      # 5-suite runner: AST, helpers, Java tests, secret scan & Mock ADB E2E
+│   ├── mock_adb.cmd / mock_adb.ps1        # Android 6 simulator (shell local exit=0, __ADB_RC, +/- location syntax)
+│   └── java/SharpHomeLogicTest.java       # Pure Java unit tests (38 assertions)
+├── CHANGELOG.md / CHANGELOG.zh-TW.md      # Full bilingual changelog (v1.0.0 – v1.7.1)
+└── README.md / README.zh-TW.md            # English (default) & Traditional Chinese documentation
 ```
 
-#### 權限清單與用途透明說明
+#### Permissions & Transparency
 
-Sharp Home 為了在免 Root 的 Android TV 6.0.1 上實現「實體 Home 鍵瞬回」、「背景播放小卡」與「自動關機真正硬體休眠」，會請求以下較高權限；所有權限皆只用於本機電視控制、絕不回傳任何外部伺服器，且還原時可完整撤銷：
+To provide instant physical Home-key capture, background media controls, and true hardware standby on non-root Android TV 6.0.1, Sharp Home uses the following elevated permissions strictly for local TV control (zero telemetry or external upload):
 
-| 權限／服務 | 用途與對應原始碼 | 還原與撤銷方式 |
+| Permission / Service | Purpose & Source File | How to Revoke / Restore |
 | :--- | :--- | :--- |
-| **`WRITE_SECURE_SETTINGS`** | **較高系統權限**，僅在 [PowerController.java](launcher/src/tw/rock/sharphome/PowerController.java) 中於「自動關機」觸發時寫入 `screensaver_enabled=0` 與 `sleep_timeout=10000`（避開 Android TV 跳進 Google Backdrop 螢幕保護程式，改為真正硬體休眠），並於下次喚醒時恢復 `sleep_timeout=-1`。若不需要自動關機功能，可略過 `pm grant` 不授權。 | 執行 `99_restore_sharp_tv.ps1` 預設會解除安裝 App，或手動執行 `pm revoke tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS` |
-| **`WRITE_SETTINGS`** (`appops`) | 僅在 [PowerController.java](launcher/src/tw/rock/sharphome/PowerController.java) 中調整 `screen_off_timeout` 配合自動關機與喚醒恢復。 | 解除安裝或 `appops set tw.rock.sharphome WRITE_SETTINGS default` |
-| **`BIND_ACCESSIBILITY_SERVICE`** (`HomeGuardService`) | 僅在 [HomeGuardService.java](launcher/src/tw/rock/sharphome/HomeGuardService.java) 中攔截遙控器實體 `KEYCODE_HOME` 與開機／喚醒被 Sharp HDMI 蓋過時拉回首頁；不讀取密碼或畫面文字。 | `99_restore_sharp_tv.ps1` 只從冒號清單移除自身項目，保留其他無障礙服務 |
-| **`BIND_NOTIFICATION_LISTENER_SERVICE`** (`MediaBridgeService`) | 僅用於向系統 `MediaSessionManager` 取得目前正在播放的媒體資訊（歌名、進度、控制按鈕），不讀取一般通知內容。 | `99_restore_sharp_tv.ps1` 只從冒號清單移除自身項目，保留原廠通知服務 |
-| **`KILL_BACKGROUND_PROCESSES`** | 僅在按下「⚡ 清理背景程式」或切換不同影音 App 時清理非核心背景 App，保護所有系統、Sharp 與 MediaTek 核心套件。 | 僅在使用者操作時觸發 |
+| **`WRITE_SECURE_SETTINGS`** | **Elevated system permission** used exclusively in [PowerController.java](launcher/src/tw/rock/sharphome/PowerController.java) when Auto Power-Off fires to write `screensaver_enabled=0` and `sleep_timeout=10000` (preventing Android TV Backdrop screensaver so the TV enters true hardware sleep) and restore `sleep_timeout=-1` on resume. Optional if you do not use Auto Power-Off. | Uninstalled by default via `99_restore_sharp_tv.ps1`, or run `pm revoke tw.rock.sharphome android.permission.WRITE_SECURE_SETTINGS` |
+| **`WRITE_SETTINGS`** (`appops`) | Used exclusively in [PowerController.java](launcher/src/tw/rock/sharphome/PowerController.java) to update `screen_off_timeout` during Auto Power-Off and restore on resume. | Uninstall or `appops set tw.rock.sharphome WRITE_SETTINGS default` |
+| **`BIND_ACCESSIBILITY_SERVICE`** (`HomeGuardService`) | Used in [HomeGuardService.java](launcher/src/tw/rock/sharphome/HomeGuardService.java) only to intercept physical `KEYCODE_HOME` and return to Sharp Home on boot/wake over Sharp's HDMI overlay; does not inspect screen text or credentials. | `99_restore_sharp_tv.ps1` removes only Sharp Home from the colon-separated list, preserving other services |
+| **`BIND_NOTIFICATION_LISTENER_SERVICE`** (`MediaBridgeService`) | Used solely so `MediaSessionManager` grants access to active media metadata & transport controls; does not read general notifications. | `99_restore_sharp_tv.ps1` removes only Sharp Home from the list, keeping stock Leanback services intact |
+| **`KILL_BACKGROUND_PROCESSES`** | Triggered only on manual **⚡ Clean RAM** or when switching between different media apps; protects all system, Sharp, and MediaTek core packages. | User-initiated only |
 
-#### 遙控器操作一覽
-- **`◀` `▶`**：選擇項目　｜　**`●` 確定**：開啟／執行
-- **`▲`**：播音樂時焦點上移至迷你播放卡（無音樂時手動更新天氣）
-- **`▼`**：立刻從免費圖庫隨機換一張背景圖
-- **數字鍵快捷預覽**：`1` 夜景 ｜ `2` 雨天 ｜ `3` 日出 ｜ `4` 黃昏 ｜ `5` 白天 ｜ `0` 恢復自動 ｜ **`9` 立即預覽電子相框模式**
+#### Remote Control Shortcuts
+- **`◀` `▶`**: Navigate　｜　**`●` OK**: Launch / Confirm
+- **`▲`**: Focus Mini Media Card when audio is active (or manually refresh weather when idle)
+- **`▼`**: Fetch a new random wallpaper immediately
+- **Number Keys**: `1` Night ｜ `2` Rain ｜ `3` Sunrise ｜ `4` Sunset ｜ `5` Daytime ｜ `0` Auto Context ｜ **`9` Instant Photo Frame Preview**
 
-#### 自行編譯、安裝與自動化測試（免 Android Studio / 免 Gradle）
-只需 **OpenJDK 17** 與 **Android SDK (`platforms/android-34` + `build-tools/34.0.0`)**：
+#### Build, Install & Automated Testing (No Android Studio / No Gradle)
+Requires only **OpenJDK 17** and **Android SDK (`platforms/android-34` + `build-tools/34.0.0`)**:
 ```powershell
-# 1. 執行自動化測試套件（無需連接電視即可驗證腳本 AST、adb_common 函式與 Java 單元測試）
+# 1. Run full automated test suite (no TV required: AST, helper tests, 38 Java tests, secret scan & Android 6 Mock ADB E2E)
 .\tests\run_tests.ps1
 
-# 2. 編譯、簽名、安裝並以安全合併方式授權所有服務
-.\launcher\build_and_install.ps1 -TvIp <電視區網IP> -JdkPath "<JDK17路徑>" -SdkPath "<AndroidSDK路徑>"
+# 2. Build, sign (v1+v2), backup settings, install & merge services safely
+.\launcher\build_and_install.ps1 -TvIp <TV_LAN_IP> -JdkPath "<JDK17_PATH>" -SdkPath "<ANDROID_SDK_PATH>"
 
-# 若為下載 Release APK 手動安裝，接著執行此腳本一鍵合併啟用所有服務與權限：
-.\scripts\03_enable_sharp_home.ps1 -TvIp <電視區網IP>
+# Or, after manually installing the pre-built Release APK:
+.\scripts\03_enable_sharp_home.ps1 -TvIp <TV_LAN_IP>
 ```
 
-> 完成設定與確認運作正常後，請務必回到電視開發人員選項關閉 **網路偵錯 / USB 偵錯（5555 埠）**。
+> After verifying everything works, turn OFF **Network Debugging / USB Debugging (port 5555)** in TV Developer Options.
 
 ---
 
-## 還原原廠狀態與邊界說明
+## Restore & Reversibility Boundaries
 
-執行還原腳本即可依據備份檔案 `backup_original_settings.json` 還原系統設定、從無障礙與通知監聽清單中**僅移除 Sharp Home 自己那兩項**（保留其他第三方服務），並**預設解除安裝 `tw.rock.sharphome`**（若希望保留 App 僅還原設定，可加上 `-KeepApp`）：
+Run the restore script to revert settings from `scripts/backup_original_settings.json`, remove **only Sharp Home's own entries** from accessibility and notification listener lists (preserving all third-party services), and **uninstall `tw.rock.sharphome` by default** (pass `-KeepApp` if you want to keep the APK installed):
 ```powershell
-.\scripts\99_restore_sharp_tv.ps1 -TvIp <電視區網IP>
+.\scripts\99_restore_sharp_tv.ps1 -TvIp <TV_LAN_IP>
 
-# 若電視在建立備份前曾跑過舊版腳本（備份檔標記 suspectedPreModified=true），
-# 可改用 -UseStockDefaults 強制套用 Android TV 標準預設值（含 screen_off_timeout=1200000）：
-.\scripts\99_restore_sharp_tv.ps1 -TvIp <電視區網IP> -UseStockDefaults
+# If the TV had already been modified by an older script before creating a backup
+# (backup JSON flags suspectedPreModified=true), force Android TV stock defaults (incl. screen_off_timeout=1200000):
+.\scripts\99_restore_sharp_tv.ps1 -TvIp <TV_LAN_IP> -UseStockDefaults
 ```
 
-**還原邊界說明**：
-- **可自動精準還原**：所有由 `02_optimize_sharp_tv.ps1`、`03_enable_sharp_home.ps1` 與 `launcher/build_and_install.ps1` 修改的 `global` / `system` / `secure` 設定、定位（`+provider/-provider` 讀回比對）、`appops`（讀回比對）、`Sharp Home` 服務與 App 本身。三支腳本皆共用同一份 `scripts/backup_original_settings.json`，並會在安裝或修改前優先建立備份。
-- **已修改狀態備份偵測**：若首次建立備份時偵測到電視已套用過舊版優化（例如動畫倍率已為 `0.5` 或 `screen_off_timeout=2147483647`），備份檔會自動標記 `"suspectedPreModified": true` 並提醒「非原廠值」，可手動核對 JSON 或使用 `-UseStockDefaults`。
-- **需手動處理的項目**：
-  1. 若您在階段二透過電視原生「設定 → 應用程式」手動停用了預載系統 App（如 Google Play 電影／音樂），需於電視設定介面手動重新「啟用」。
-  2. 若 `backup_original_settings.json` 遺失（例如在不同電腦執行還原），腳本會改用 Android TV 標準預設值（含 `screen_off_timeout=1200000`）還原並明確提示警告。
+**Reversibility Boundaries**:
+- **Automatically & verifiably restored**: All `global` / `system` / `secure` keys, `location_providers_allowed` (`+`/`-` readback-verified), `appops` (readback-verified), Sharp Home services, and the `tw.rock.sharphome` package itself. `02`, `03`, and `build_and_install.ps1` share the same `scripts/backup_original_settings.json` and back up before making changes or launching the app.
+- **Pre-modified backup detection**: If a backup is created on a TV that already exhibits optimization or Sharp Home changes (e.g., `0.5` animation scale or `screen_off_timeout=2147483647`), the JSON records `"suspectedPreModified": true` with a warning so you can audit the file or use `-UseStockDefaults`.
+- **Manual steps required**:
+  1. Any preloaded system apps manually disabled in TV Settings → Apps must be re-enabled in the TV Settings UI.
+  2. If `backup_original_settings.json` is missing, the script falls back to Android TV standard defaults (including `screen_off_timeout=1200000`) and prints a clear warning.
+
+#### Recommended Real-TV Verification Procedure (for TVs previously tuned by older versions)
+1. Snapshot current state via `adb shell settings list global`, `system`, and `secure`.
+2. Run `.\scripts\99_restore_sharp_tv.ps1 -TvIp <TV_LAN_IP> -UseStockDefaults`.
+3. **Rename any existing `scripts\backup_original_settings.json`** so the next step creates a fresh backup instead of reusing the old one.
+4. Install `sharp_home.apk` (`adb install -r sharp_home.apk`).
+5. Run `02_optimize_sharp_tv.ps1` → `03_enable_sharp_home.ps1` → `99_restore_sharp_tv.ps1`.
+6. Confirm backed-up fields match before/after Step 5, `99` exits with 0 failures, and Sharp Home no longer launches after reboot (then reinstall `sharp_home.apk` when ready).
 
 ---
 
-## 版本更新紀錄（摘要）
+## Changelog Summary
 
-完整 29 個版本號細項與真實時間戳（含 **2027-01-01 20:20 導入 Claude 進行外部 Code Review 驗證** 之完整迭代歷程）請參閱 **[CHANGELOG.md](CHANGELOG.md)**：
+See **[CHANGELOG.md](CHANGELOG.md)** ([繁體中文版](CHANGELOG.zh-TW.md)) for the full 29-version breakdown and UTC+8 timeline (including **Claude static source-code reviews — not device-verified — starting `2027-01-01 20:20`**):
 
-- **v1.7.1（2027-01-01 21:07｜回應 Claude `20:58` 二次複驗）**：修復 Android 6 `adb shell` 不回傳遠端退出碼盲區（`__ADB_RC=$?`）、`build_and_install.ps1` 改於安裝啟動前先備份、新增已修改備份偵測與 `-UseStockDefaults`、無備份 fallback 補齊 `screen_off_timeout`、定位／`appops` 讀回比對驗證、75 項測試全過與權限透明說明。
-- **v1.7.0（2027-01-01 20:50｜回應 Claude `20:20` 首次審查起點）**：腳本全面加入修改前原值備份與精準還原、服務清單單項增刪、`-DisableWifi` 有線 `eth0` 防呆、Android 6 `+provider/-provider` 定位語法；`MainActivity.java` 重構拆分為 6 個專責模組；新增 PowerShell + Java 自動化測試套件與安全提醒。
-- **v1.6.0 – v1.6.2（2027-01-01 19:20 – 20:10）**：新增 **Sharp Home 專屬設定頁面**、外網中斷本機快取風景離線輪播，以及透過 `WRITE_SECURE_SETTINGS` 關閉 Backdrop 螢幕保護程式達成真正硬體休眠自動關機（`v1.6.1` 為 Claude 首次審查基準版）。
-- **v1.5.0 – v1.5.2（2027-01-01 18:30 – 19:00）**：新增 **電子相框模式**（隱藏程式列、調暗、30 秒換圖、無音樂自動啟動 Spotify 並輪詢 `isMusicActive()` 出聲後返回相框，數字鍵 `9` 預覽）與清理背景同步清除小卡。
-- **v1.4.0 – v1.4.4（2027-01-01 17:45 – 18:15）**：正式更名為 **Sharp Home**；新增左下角 **迷你媒體播放卡**（Spotify 綠點＋SmartTube 紅點）、假播放靜音偵測喚醒與跨 App 自動靜音切換。
-- **v1.3.0 – v1.3.5（2026-12-30 23:45 – 2027-01-01 17:34）**：萬張級寬螢幕隨機圖庫池＋24 張洗牌＋200 張歷史去重、數字鍵 `0`～`5` 預覽、`98px` 超纖細暗色系右側一週天氣欄，並修復冷開機與待機喚醒停在 HDMI 畫面的問題。
-- **v1.0.0 – v1.2.6（2026-12-30 19:00 – 21:20）**：內嵌 22 張公開根憑證解決 Android 6 HTTPS 過期問題、消除 Mali GPU 殘影、串接 Wallhaven 免費圖庫與 1080p 降採樣快取、新增一鍵清理背景程式與免 Root 開機／Home 鍵守護，首版公開發佈。
+- **v1.7.1 (`2027-01-01 21:07`)**: Android 6 remote exit-code capture (`__ADB_RC=$?`), pre-launch backup in `build_and_install.ps1`, pre-modified backup detection & `-UseStockDefaults`, `screen_off_timeout=1200000` fallback, readback verification for location & `appops`, Android 6 Mock ADB end-to-end integration tests (58 PowerShell/E2E + 38 Java = 96 checks passing), and bilingual English-first documentation with full permission transparency.
+- **v1.7.0 (`2027-01-01 20:50`)**: First major open-source hardening pass following Claude's initial source-code review (`20:20`): automatic settings backup/restore, non-destructive service-list merge, wired `eth0` guard for `-DisableWifi`, Android 6 `+`/`-` location syntax, modular split of `MainActivity.java` into 6 classes, automated tests, and security notices.
+- **v1.6.0 – v1.6.2 (`2027-01-01 19:20 – 20:10`)**: Sharp Home Settings modal, offline 10-image cache slideshow fallback, and true hardware standby via `WRITE_SECURE_SETTINGS`.
+- **v1.5.0 – v1.5.2 (`2027-01-01 18:30 – 19:00`)**: Idle Photo Frame mode with automatic Spotify start-and-return polling and RAM-clean media card clearing.
+- **v1.4.0 – v1.4.4 (`2027-01-01 17:45 – 18:15`)**: Renamed to Sharp Home; added embedded Mini Media Card (Spotify + SmartTube), ghost-playing recovery, and cross-app auto-mute.
+- **v1.3.0 – v1.3.5 (`2026-12-30 23:45 – 2027-01-01 17:34`)**: High-volume landscape wallpaper pools with 200-ID deduplication, numpad `0`–`5` previews, `98px` slim dark right weather rail, and cold-boot / standby-wake HDMI guard fix.
+- **v1.0.0 – v1.2.6 (`2026-12-30 19:00 – 21:20`)**: Bundled 22 public root CAs for Android 6 HTTPS, zero-ghosting Mali GPU UI, Wallhaven API + 1080p downsampling cache, one-click RAM cleaner, and non-root boot/Home guard.
 
 ---
 
-## 授權
+## License
 
-本專案採用 [MIT License](LICENSE) 開源釋出。
+Released under the [MIT License](LICENSE).
