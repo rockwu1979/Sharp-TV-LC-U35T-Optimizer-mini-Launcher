@@ -21,13 +21,16 @@ import javax.net.ssl.TrustManagerFactory;
 /**
  * Loads bundled public root CAs (ISRG Root X1, GlobalSign R4, Google Trust Services R1-R4)
  * so Android 6.0.1 devices with outdated system CA stores can perform full TLSv1.2 verification.
+ * Enforces HTTPS-only connections (including across redirects) and bounded response sizes.
  */
 public class SslHelper {
     private static final String TAG = "SharpHome";
-    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 6.0.1; SharpTV) SharpHome/1.7";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 6.0.1; SharpTV) SharpHome/1.8";
     private static final int CONNECT_TIMEOUT_MS = 6000;
     private static final int READ_TIMEOUT_MS = 8000;
     private static final int MAX_REDIRECTS = 4;
+    private static final int MAX_TEXT_BYTES = 2 * 1024 * 1024;       // 2 MB cap for JSON/text APIs
+    private static final long MAX_FILE_BYTES = 10L * 1024L * 1024L;  // 10 MB cap for image downloads
 
     private final SSLSocketFactory customSocketFactory;
 
@@ -72,6 +75,9 @@ public class SslHelper {
     public String httpGetString(String urlStr) throws Exception {
         String currentUrl = urlStr;
         for (int redirect = 0; redirect < MAX_REDIRECTS; redirect++) {
+            if (!SharpHomeLogic.isHttpsUrl(currentUrl)) {
+                throw new SecurityException("Refusing non-HTTPS URL");
+            }
             HttpURLConnection conn = null;
             try {
                 URL url = new URL(currentUrl);
@@ -87,8 +93,13 @@ public class SslHelper {
                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
                 byte[] buf = new byte[4096];
                 int n;
+                int total = 0;
                 try (InputStream is = conn.getInputStream()) {
                     while ((n = is.read(buf)) != -1) {
+                        total += n;
+                        if (total > MAX_TEXT_BYTES) {
+                            throw new Exception("Response exceeded 2 MB safety limit");
+                        }
                         baos.write(buf, 0, n);
                     }
                 }
@@ -103,6 +114,10 @@ public class SslHelper {
     public boolean downloadToFile(String urlStr, File rawTmp) {
         String currentUrl = urlStr;
         for (int redirect = 0; redirect < MAX_REDIRECTS; redirect++) {
+            if (!SharpHomeLogic.isHttpsUrl(currentUrl)) {
+                Log.w(TAG, "Refusing non-HTTPS image URL: " + currentUrl);
+                return false;
+            }
             HttpURLConnection conn = null;
             try {
                 URL url = new URL(currentUrl);
@@ -118,11 +133,17 @@ public class SslHelper {
                     Log.w(TAG, "Image HTTP " + code + " for " + currentUrl);
                     return false;
                 }
+                long total = 0L;
                 try (InputStream is = conn.getInputStream();
                      FileOutputStream fos = new FileOutputStream(rawTmp)) {
                     byte[] buf = new byte[8192];
                     int n;
                     while ((n = is.read(buf)) != -1) {
+                        total += n;
+                        if (total > MAX_FILE_BYTES) {
+                            Log.w(TAG, "Aborted image download exceeding 10 MB limit");
+                            return false;
+                        }
                         fos.write(buf, 0, n);
                     }
                     fos.flush();
@@ -139,6 +160,9 @@ public class SslHelper {
     }
 
     public HttpURLConnection openConnection(URL url, boolean useCustomSsl) throws Exception {
+        if (url == null || !"https".equalsIgnoreCase(url.getProtocol())) {
+            throw new SecurityException("HTTPS protocol required");
+        }
         HttpURLConnection conn = (HttpURLConnection) url.openConnection();
         if (conn instanceof HttpsURLConnection && useCustomSsl && customSocketFactory != null) {
             ((HttpsURLConnection) conn).setSSLSocketFactory(customSocketFactory);

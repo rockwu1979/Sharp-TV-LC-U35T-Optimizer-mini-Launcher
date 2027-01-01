@@ -39,6 +39,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TimeZone;
 
 /**
  * Sharp Home TV Launcher main Activity.
@@ -47,11 +48,6 @@ import java.util.Set;
  */
 public class MainActivity extends Activity {
     private static final String TAG = "SharpHome";
-    private static final String WEATHER_URL =
-            "https://api.open-meteo.com/v1/forecast?latitude=22.6273&longitude=120.3014"
-            + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m"
-            + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
-            + "&timezone=Asia%2FTaipei&forecast_days=7";
 
     private WebView webView;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
@@ -123,9 +119,21 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
-        s.setAllowFileAccess(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
 
         webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return url == null || !url.startsWith("file:///android_asset/");
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request != null ? request.getUrl() : null;
+                return uri == null || !uri.toString().startsWith("file:///android_asset/");
+            }
+
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
@@ -216,7 +224,13 @@ public class MainActivity extends Activity {
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: return "MEDIA_TOGGLE";
             case KeyEvent.KEYCODE_MEDIA_NEXT: return "MEDIA_NEXT";
             case KeyEvent.KEYCODE_MEDIA_PREVIOUS: return "MEDIA_PREV";
-            default: return null;
+            case KeyEvent.KEYCODE_DEL: return "DEL";
+            case KeyEvent.KEYCODE_SPACE: return "SPACE";
+            default:
+                if (code >= KeyEvent.KEYCODE_A && code <= KeyEvent.KEYCODE_Z) {
+                    return "CHAR_" + (char) ('A' + (code - KeyEvent.KEYCODE_A));
+                }
+                return null;
         }
     }
 
@@ -305,12 +319,29 @@ public class MainActivity extends Activity {
 
     public class TvBridge {
         @JavascriptInterface
-        public void fetchKaohsiungWeather(final boolean manual) {
+        public String getSystemLocationJson() {
+            JSONObject o = new JSONObject();
+            try {
+                String tzId = TimeZone.getDefault().getID();
+                SharpHomeLogic.LocationPreset p = SharpHomeLogic.resolveDefaultLocationFromTimeZone(tzId);
+                o.put("cityEn", p.cityEn);
+                o.put("cityZh", p.cityZh);
+                o.put("lat", p.lat);
+                o.put("lon", p.lon);
+                o.put("tz", p.tzId);
+                o.put("needsGeocode", p.needsGeocode);
+            } catch (Exception ignored) {}
+            return o.toString();
+        }
+
+        @JavascriptInterface
+        public void fetchWeather(final double lat, final double lon, final String tz, final boolean manual) {
+            final String url = SharpHomeLogic.buildOpenMeteoWeatherUrl(lat, lon, tz);
             new Thread(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        final String json = sslHelper.httpGetString(WEATHER_URL);
+                        final String json = sslHelper.httpGetString(url);
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
@@ -322,7 +353,7 @@ public class MainActivity extends Activity {
                             }
                         });
                     } catch (final Exception e) {
-                        Log.e(TAG, "fetchKaohsiungWeather error", e);
+                        Log.e(TAG, "fetchWeather error", e);
                         runOnUiThread(new Runnable() {
                             @Override
                             public void run() {
@@ -330,6 +361,81 @@ public class MainActivity extends Activity {
                                     webView.evaluateJavascript(
                                             "if(window.onWeatherError)window.onWeatherError("
                                                     + JSONObject.quote(String.valueOf(e.getMessage())) + ");", null);
+                                }
+                            }
+                        });
+                    }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void fetchKaohsiungWeather(final boolean manual) {
+            fetchWeather(22.6273, 120.3014, "Asia/Taipei", manual);
+        }
+
+        @JavascriptInterface
+        public void resolveCityLocation(final String cityName, final boolean isSystemFallback) {
+            final String url = SharpHomeLogic.buildOpenMeteoGeocodingUrl(cityName);
+            if (url.isEmpty()) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (webView != null) {
+                            webView.evaluateJavascript(
+                                    "if(window.onCityResolveError)window.onCityResolveError('EMPTY'," + isSystemFallback + ");", null);
+                        }
+                    }
+                });
+                return;
+            }
+            new Thread(new Runnable() {
+                @Override
+                public void run() {
+                    try {
+                        String resp = sslHelper.httpGetString(url);
+                        JSONObject root = new JSONObject(resp);
+                        JSONArray results = root.optJSONArray("results");
+                        if (results == null || results.length() == 0) {
+                            runOnUiThread(new Runnable() {
+                                @Override
+                                public void run() {
+                                    if (webView != null) {
+                                        webView.evaluateJavascript(
+                                                "if(window.onCityResolveError)window.onCityResolveError('NOT_FOUND'," + isSystemFallback + ");", null);
+                                    }
+                                }
+                            });
+                            return;
+                        }
+                        JSONObject first = results.getJSONObject(0);
+                        JSONObject out = new JSONObject();
+                        out.put("name", first.optString("name", SharpHomeLogic.sanitizeCityQuery(cityName)));
+                        out.put("country", first.optString("country", ""));
+                        out.put("countryCode", first.optString("country_code", ""));
+                        out.put("admin1", first.optString("admin1", ""));
+                        out.put("lat", first.getDouble("latitude"));
+                        out.put("lon", first.getDouble("longitude"));
+                        out.put("tz", first.optString("timezone", "auto"));
+                        final String outJson = out.toString();
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (webView != null) {
+                                    webView.evaluateJavascript(
+                                            "if(window.onCityResolved)window.onCityResolved("
+                                                    + JSONObject.quote(outJson) + "," + isSystemFallback + ");", null);
+                                }
+                            }
+                        });
+                    } catch (final Exception e) {
+                        Log.e(TAG, "resolveCityLocation error for " + cityName, e);
+                        runOnUiThread(new Runnable() {
+                            @Override
+                            public void run() {
+                                if (webView != null) {
+                                    webView.evaluateJavascript(
+                                            "if(window.onCityResolveError)window.onCityResolveError('NETWORK'," + isSystemFallback + ");", null);
                                 }
                             }
                         });
@@ -443,7 +549,13 @@ public class MainActivity extends Activity {
         public String getMemSummary() {
             long[] m = readMemMb();
             if (m[1] <= 0) return "";
-            return "可用 RAM " + m[0] + "/" + m[1] + " MB";
+            return "Available RAM " + m[0] + "/" + m[1] + " MB";
+        }
+
+        @JavascriptInterface
+        public String getMemInfoJson() {
+            long[] m = readMemMb();
+            return "{\"availMb\":" + m[0] + ",\"totalMb\":" + m[1] + "}";
         }
 
         @JavascriptInterface
@@ -501,11 +613,20 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersionLine() {
-            String ver = "1.7.1";
+            String ver = "1.8.0";
             try {
                 ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
             } catch (Exception ignored) {}
-            return "Sharp Home v" + ver + "（2027-01-01）";
+            return "Sharp Home v" + ver + " (2027-01-01)";
+        }
+
+        @JavascriptInterface
+        public String getAppVersionName() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception ignored) {
+                return "1.8.0";
+            }
         }
     }
 }

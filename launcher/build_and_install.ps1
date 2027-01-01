@@ -83,14 +83,23 @@ $unsignedApk = Join-Path $build "unsigned.apk"
 
 # 3. Compile Java (Java 8 bytecode for Android 6.0 API 23)
 Write-Host "=== [2] javac ==="
+$objDir = Join-Path $build "obj"
+if (Test-Path $objDir) { Remove-Item $objDir -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $objDir | Out-Null
 $javaFiles = @(Get-ChildItem -Path (Join-Path $proj "src"), (Join-Path $build "gen") -Recurse -Filter "*.java" | Select-Object -ExpandProperty FullName)
-& "$JdkPath\bin\javac.exe" -encoding UTF-8 --release 8 -cp $androidJar -d (Join-Path $build "obj") @javaFiles
+& "$JdkPath\bin\javac.exe" -encoding UTF-8 --release 8 -cp $androidJar -d $objDir @javaFiles
 if ($LASTEXITCODE -ne 0) { throw "javac failed" }
 
-# 4. Convert .class to classes.dex with d8
+# 4. Pack .class into classes.jar & convert to classes.dex with d8 (avoids Windows 8191-char cmd limit)
 Write-Host "=== [3] d8 ==="
-$classFiles = @(Get-ChildItem -Path (Join-Path $proj "build\obj") -Recurse -Filter "*.class" | Select-Object -ExpandProperty FullName)
-& "$bt\d8.bat" --min-api 23 --lib $androidJar --output (Join-Path $build "dex") @classFiles
+$classesJar = Join-Path $build "classes.jar"
+if (Test-Path $classesJar) { Remove-Item $classesJar -Force }
+& "$JdkPath\bin\jar.exe" cf $classesJar -C $objDir .
+if ($LASTEXITCODE -ne 0) { throw "jar cf classes.jar failed" }
+$dexDir = Join-Path $build "dex"
+if (Test-Path $dexDir) { Remove-Item $dexDir -Recurse -Force }
+New-Item -ItemType Directory -Force -Path $dexDir | Out-Null
+& "$bt\d8.bat" --min-api 23 --lib $androidJar --output $dexDir $classesJar
 if ($LASTEXITCODE -ne 0) { throw "d8 failed" }
 
 # 5. Package classes.dex

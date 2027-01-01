@@ -460,7 +460,7 @@ public class MediaSessionMonitor {
                 boolean saved = false;
                 try {
                     Bitmap src = bmp;
-                    if (src == null && artUri != null && (artUri.startsWith("http://") || artUri.startsWith("https://"))) {
+                    if (src == null && SharpHomeLogic.isHttpsUrl(artUri)) {
                         src = downloadSmallBitmap(artUri);
                     }
                     if (src != null) {

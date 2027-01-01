@@ -295,38 +295,68 @@
 
   /* Sharp Home Settings Modal (Muted Dark Palette, zero ghosting) */
   .settings-box {
-    width: 600px;
+    width: 640px;
     background: #0b1322; border: 1px solid rgba(255, 255, 255, 0.18);
-    border-radius: 16px; padding: 18px 22px;
-    display: flex; flex-direction: column; gap: 11px;
+    border-radius: 16px; padding: 13px 18px;
+    display: flex; flex-direction: column; gap: 7px;
   }
-  .settings-list { display: flex; flex-direction: column; gap: 7px; }
+  .settings-list { display: flex; flex-direction: column; gap: 4px; }
   .set-row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     background: rgba(255, 255, 255, 0.05);
     border: 2px solid transparent;
-    border-radius: 10px;
-    padding: 9px 14px;
+    border-radius: 9px;
+    padding: 6px 11px;
   }
   .set-row.focused {
     border-color: #ffffff;
     background: rgba(255, 255, 255, 0.16);
   }
-  .set-label { display: flex; flex-direction: column; gap: 2px; }
-  .set-title { font-size: 13px; font-weight: 600; color: #f1f5f9; }
-  .set-desc { font-size: 10px; color: #94a3b8; }
+  .set-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .set-title { font-size: 12px; font-weight: 600; color: #f1f5f9; }
+  .set-desc { font-size: 9.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .set-val {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-size: 12.5px; font-weight: 700; color: #e2e8f0;
+    display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0;
+    font-size: 11.5px; font-weight: 700; color: #e2e8f0;
     background: rgba(5, 8, 15, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.14);
-    border-radius: 8px; padding: 5px 11px; min-width: 118px; justify-content: space-between;
+    border-radius: 8px; padding: 4px 10px; min-width: 158px; justify-content: space-between;
   }
   .set-arrow { color: #93c5fd; font-size: 10px; }
   .set-action-val {
-    font-size: 11.5px; font-weight: 600; color: #93c5fd;
+    font-size: 11px; font-weight: 600; color: #93c5fd; flex-shrink: 0;
     padding: 4px 10px; border-radius: 8px; background: rgba(59, 130, 246, 0.18);
   }
+
+  /* On-Screen English City Keyboard Modal (D-pad friendly, zero ghosting) */
+  .city-box {
+    width: 650px;
+    background: #0b1322; border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 16px; padding: 15px 18px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .city-input-display {
+    background: rgba(5, 8, 15, 0.82);
+    border: 1.5px solid rgba(147, 197, 253, 0.5);
+    border-radius: 10px; padding: 9px 14px;
+    font-size: 17px; font-weight: 700; letter-spacing: 1px; color: #ffffff;
+    min-height: 40px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .city-input-hint { font-size: 11px; font-weight: 400; color: #94a3b8; letter-spacing: 0; }
+  .kb-rows { display: flex; flex-direction: column; gap: 6px; }
+  .kb-row { display: flex; gap: 5px; justify-content: center; }
+  .kb-key {
+    flex: 1; height: 34px; border-radius: 7px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 2px solid transparent;
+    color: #f1f5f9; font-size: 13px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .kb-key.action-key { font-size: 11.5px; font-weight: 600; background: rgba(255, 255, 255, 0.11); }
+  .kb-key.save-key { background: rgba(16, 185, 129, 0.28); color: #d1fae5; }
+  .kb-key.focused { border-color: #ffffff; background: rgba(59, 130, 246, 0.56); color: #ffffff; }
+  .kb-key.save-key.focused { background: #10b981; color: #ffffff; }
+  .city-status { font-size: 11px; color: #93c5fd; min-height: 15px; text-align: center; }
 </style>
 </head>
 <body>
@@ -344,7 +374,7 @@
           <div class="time-hm" id="clockHm">--:--</div>
           <div class="time-sec" id="clockSec">00</div>
         </div>
-        <div class="date-line" id="dateText">載入時間中…</div>
+        <div class="date-line" id="dateText">Loading time…</div>
         <div class="status-line">
           <span class="dot-online"></span>
           <span>Sharp LC-U35T</span>
@@ -363,7 +393,7 @@
           <div class="media-meta">
             <div class="media-source">
               <span class="media-dot" id="mediaDot"></span>
-              <span id="mediaSource">Spotify・播放中</span>
+              <span id="mediaSource">Spotify · Playing</span>
             </div>
             <div class="media-title" id="mediaTitle">--</div>
             <div class="media-sub" id="mediaSub">--</div>
@@ -374,10 +404,10 @@
           </div>
         </div>
         <div class="media-controls" id="mediaControls">
-          <div class="media-btn" data-mi="0">⏮ 上一首</div>
-          <div class="media-btn" data-mi="1" id="mediaPlayBtn">⏸ 暫停</div>
-          <div class="media-btn" data-mi="2">⏭ 下一首</div>
-          <div class="media-btn" data-mi="3">↗ 全螢幕</div>
+          <div class="media-btn" data-mi="0" id="mediaPrevBtn">⏮ Prev</div>
+          <div class="media-btn" data-mi="1" id="mediaPlayBtn">⏸ Pause</div>
+          <div class="media-btn" data-mi="2" id="mediaNextBtn">⏭ Next</div>
+          <div class="media-btn" data-mi="3" id="mediaFullBtn">↗ Full</div>
         </div>
       </div>
     </div>
@@ -388,9 +418,9 @@
         <div class="cw-info">
           <div class="cw-top">
             <div class="cw-temp" id="cwTemp">--°</div>
-            <div class="cw-city-desc">高雄市・<span id="cwDesc">更新中</span></div>
+            <div class="cw-city-desc"><span id="cwCity">Taipei</span> · <span id="cwDesc">Updating</span></div>
           </div>
-          <div class="cw-meta" id="cwMeta">體感 --° · 濕度 --% · 今日 --°/--°</div>
+          <div class="cw-meta" id="cwMeta">Feels --° · Humidity --% · Today --°/--°</div>
         </div>
       </div>
       <div class="forecast-panel" id="forecastGrid"></div>
@@ -402,9 +432,9 @@
     <div class="dock-wrap">
       <div class="dock" id="dock"></div>
       <div class="footer-bar">
-        <span class="footer-left" id="hintLeft">◀ ▶ 選擇　● 開啟　▲ 更新天氣　▼ 隨機換背景</span>
-        <span class="footer-center" id="sceneTag">🌏 正在從免費圖庫隨機載入背景…</span>
-        <span class="ver-text" id="verBar">Sharp Home v1.7.1（2027-01-01）</span>
+        <span class="footer-left" id="hintLeft">◀ ▶ Select　● Open　▲ Weather　▼ Wallpaper</span>
+        <span class="footer-center" id="sceneTag">🌏 Loading random wallpaper…</span>
+        <span class="ver-text" id="verBar">Sharp Home v1.8.0 (2027-01-01)</span>
       </div>
     </div>
   </div>
@@ -414,12 +444,12 @@
 <div class="frame-dimmer" id="frameDimmer"></div>
 
 <!-- Full-Black Auto Power-Off Standby Curtain -->
-<div class="sleep-curtain" id="sleepCurtain">進入省電待機關機中…（按任意鍵喚醒）</div>
+<div class="sleep-curtain" id="sleepCurtain">Entering power-saving standby… (Press any key to wake)</div>
 
 <!-- All Apps Modal -->
 <div class="modal-backdrop" id="appsModal">
   <div class="modal-box">
-    <div class="modal-title">所有應用程式 <span>◀ ▶ ▲ ▼ 選擇・確定開啟・返回關閉</span></div>
+    <div class="modal-title" id="appsModalTitle">All Apps <span>◀ ▶ ▲ ▼ Select · OK Open · Back Close</span></div>
     <div class="apps-grid" id="appsGrid"></div>
   </div>
 </div>
@@ -427,8 +457,21 @@
 <!-- Sharp Home Settings Modal -->
 <div class="modal-backdrop" id="settingsModal">
   <div class="settings-box">
-    <div class="modal-title">Sharp Home 設定 <span>▲ ▼ 選擇項目・◀ ▶ 調整數值・返回儲存關閉</span></div>
+    <div class="modal-title" id="settingsModalTitle">Sharp Home Settings <span>▲ ▼ Select · ◀ ▶ Adjust · OK Edit · Back Save</span></div>
     <div class="settings-list" id="settingsList"></div>
+  </div>
+</div>
+
+<!-- Custom English City Input Modal -->
+<div class="modal-backdrop" id="cityModal">
+  <div class="city-box">
+    <div class="modal-title" id="cityModalTitle">Weather Location (English City Name) <span>◀ ▶ ▲ ▼ Type · OK Select · Back Cancel</span></div>
+    <div class="city-input-display">
+      <span id="cityInputText"></span>
+      <span class="city-input-hint" id="cityInputPlaceholder">e.g. Kaohsiung, Tokyo, London, New York</span>
+    </div>
+    <div class="kb-rows" id="cityKeyboard"></div>
+    <div class="city-status" id="cityStatus"></div>
   </div>
 </div>
 
@@ -436,166 +479,349 @@
 
 <script>
 (function() {
-  var CACHE_KEY = 'kaohsiung_weather_v2';
-  var WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-  var SHORT_DAYS = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+  var CACHE_KEY_PREFIX = 'sharphome_weather_v3_';
+  var SETTINGS_KEY = 'sharp_home_settings_v1';
 
-  // High-volume random live-query pools on Wallhaven public landscape SFW general photo API
-  // Each query verified with 55 to 34,000+ unique high-res wallpapers
+  var I18N = {
+    en: {
+      weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+      shortDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+      months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+      today: 'Today', tomorrow: 'Tomorrow',
+      availRam: 'Available RAM',
+      updating: 'Updating',
+      feels: 'Feels', humidity: 'Humidity',
+      sleepCurtain: 'Entering power-saving standby… (Press any key to wake)',
+      appsTitle: 'All Apps', appsHint: '◀ ▶ ▲ ▼ Select · OK Open · Back Close', noOtherApps: 'No other apps found',
+      settingsTitle: 'Sharp Home Settings', settingsHint: '▲ ▼ Select · ◀ ▶ Adjust · OK Edit · Back Save',
+      cityTitle: 'Weather Location (English City Name)', cityHint: '◀ ▶ ▲ ▼ Type · OK Select · Back Cancel',
+      cityPlaceholder: 'e.g. Kaohsiung, Tokyo, London, New York',
+      citySearching: 'Searching city coordinates…',
+      cityEmpty: 'Please enter a city name in English.',
+      cityNotFound: 'City not found. Try a broader English city name.',
+      cityNetErr: 'Network error while searching city. Please try again.',
+      citySaved: function(name) { return '📍 Weather location set to ' + name; },
+      citySystemRestored: function(name) { return '📍 Using system default location: ' + name; },
+      kbSpace: 'Space', kbDel: '⌫ Del', kbClear: 'Clear', kbSystem: 'Use System', kbSave: 'Search & Save',
+      dock: { tv: 'TV / Input', allapps: 'All Apps', settings: 'Sharp Settings', cleanbg: 'Clean RAM' },
+      media: {
+        defaultApp: 'Media', playing: 'Playing', paused: 'Paused', bgPlaying: 'Playing in background',
+        prev: '⏮ Prev', play: '▶ Play', pause: '⏸ Pause', next: '⏭ Next', full: '↗ Full'
+      },
+      hintNormal: '◀ ▶ Select　● Open　▲ Weather　▼ Wallpaper',
+      hintMedia: '◀ ▶ Select　● Open　▲ Media Card　▼ Wallpaper',
+      hintFrame: function(b, intText, offText) {
+        return '🖼️ Photo Frame (' + b + '% · ' + intText + offText + ' · Press any key to exit)';
+      },
+      secUnit: 's', minUnit: 'm', offSuffix: function(m) { return ' · Off in ' + m + 'm'; },
+      offLabel: 'Off', onLabel: 'On', minFull: function(v) { return v + ' min'; }, secFull: function(v) { return v + ' sec'; },
+      systemPrefix: function(city) { return 'System (' + city + ')'; },
+      weatherUpdating: function(city) { return 'Updating weather for ' + city + '…'; },
+      weatherUpdated: function(city) { return 'Weather updated for ' + city + '!'; },
+      cleaningToast: '⚡ Cleaning background apps and freeing RAM…',
+      cleanDone: function(cnt, afterMb, diff) {
+        var extra = diff > 0 ? (' (+' + diff + ' MB freed)') : ' (Optimal)';
+        return '✅ Cleaned ' + cnt + ' background apps · Free ' + afterMb + ' MB' + extra;
+      },
+      powerOffWarn: function(sec) { return '🌙 Auto power-off in ' + sec + 's (Press any key to cancel)'; },
+      fetchingBg: function(icon, label) { return icon + ' Fetching "' + label + '"…'; },
+      srcRandom: ' (Random)', srcFallback: ' (Backup)', srcOffline: '🖼️ Cached Landscape (Offline)',
+      srcStatic: '🌙 Offline Static Background', previewTag: ' · Preview',
+      previewToast: function(icon, name) { return icon + ' Preview: ' + name + ' (▼ Next · 0 Auto)'; },
+      autoToast: function(icon, name) { return '✨ Auto context restored (' + icon + ' ' + name + ')'; },
+      setLang: { title: 'Language / 語系', desc: 'Switch launcher UI between English and Traditional Chinese' },
+      setLoc: { title: 'Weather Location', desc: 'Default uses system timezone; press OK to type an English city name' },
+      setFrameMin: { title: 'Auto Photo Frame Delay', desc: 'Hide dock and dim screen automatically after idle timeout' },
+      setOffMin: { title: 'Auto Power-Off (Standby)', desc: 'Stop playback and enter hardware standby after continuous inactivity' },
+      setBright: { title: 'Photo Frame Brightness', desc: 'Screen brightness level while in Photo Frame mode' },
+      setInterval: { title: 'Photo Frame Slideshow Interval', desc: 'How often wallpapers rotate during Photo Frame mode' },
+      setSpotify: { title: 'Auto-Play Spotify in Photo Frame', desc: 'Launch relaxing Spotify playlist if no audio is playing' },
+      setPreview: { title: 'Preview Photo Frame Now', desc: 'Apply current brightness and interval immediately', btn: 'Preview Now' },
+      setTv: { title: 'Open Android TV Settings', desc: 'Launch Sharp Android TV system settings', btn: 'Open ↗' },
+      wmo: {
+        clearDay: 'Clear Sky', clearNight: 'Clear Night', mainlyClear: 'Mainly Clear',
+        partly: 'Partly Cloudy', overcast: 'Overcast', fog: 'Foggy', drizzle: 'Drizzle',
+        lightRain: 'Light Rain', showers: 'Showers', heavyRain: 'Heavy Rain', storm: 'Thunderstorm', cloudy: 'Cloudy'
+      }
+    },
+    'zh-TW': {
+      weekdays: ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'],
+      shortDays: ['週日', '週一', '週二', '週三', '週四', '週五', '週六'],
+      months: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
+      today: '今天', tomorrow: '明天',
+      availRam: '可用 RAM',
+      updating: '更新中',
+      feels: '體感', humidity: '濕度',
+      sleepCurtain: '進入省電待機關機中…（按任意鍵喚醒）',
+      appsTitle: '所有應用程式', appsHint: '◀ ▶ ▲ ▼ 選擇・確定開啟・返回關閉', noOtherApps: '無其他應用程式',
+      settingsTitle: 'Sharp Home 設定', settingsHint: '▲ ▼ 選擇・◀ ▶ 調整・確定編輯・返回儲存',
+      cityTitle: '天氣地區設定（請輸入英文城市名）', cityHint: '◀ ▶ ▲ ▼ 輸入・確定選取・返回取消',
+      cityPlaceholder: '例如：Kaohsiung、Tokyo、London、New York',
+      citySearching: '正在查詢城市座標…',
+      cityEmpty: '請輸入英文城市名稱。',
+      cityNotFound: '找不到此城市，請嘗試其他英文名稱。',
+      cityNetErr: '查詢城市時網路異常，請稍後再試。',
+      citySaved: function(name) { return '📍 天氣地區已設為：' + name; },
+      citySystemRestored: function(name) { return '📍 已恢復系統內定位置：' + name; },
+      kbSpace: '空白', kbDel: '⌫ 刪除', kbClear: '清除', kbSystem: '用系統內定', kbSave: '搜尋並儲存',
+      dock: { tv: '電視 / 訊號源', allapps: '所有應用程式', settings: 'Sharp 設定', cleanbg: '清理背景程式' },
+      media: {
+        defaultApp: '媒體', playing: '播放中', paused: '已暫停', bgPlaying: '背景播放中',
+        prev: '⏮ 上一首', play: '▶ 播放', pause: '⏸ 暫停', next: '⏭ 下一首', full: '↗ 全螢幕'
+      },
+      hintNormal: '◀ ▶ 選擇　● 開啟　▲ 更新天氣　▼ 隨機換背景',
+      hintMedia: '◀ ▶ 選擇　● 開啟　▲ 控制音樂　▼ 隨機換背景',
+      hintFrame: function(b, intText, offText) {
+        return '🖼️ 電子相框（亮度 ' + b + '%・' + intText + '換圖' + offText + '・按任意鍵返回）';
+      },
+      secUnit: '秒', minUnit: '分', offSuffix: function(m) { return '・' + m + '分關機'; },
+      offLabel: '關閉', onLabel: '開啟', minFull: function(v) { return v + ' 分鐘'; }, secFull: function(v) { return v + ' 秒'; },
+      systemPrefix: function(city) { return '系統內定（' + city + '）'; },
+      weatherUpdating: function(city) { return '正在更新 ' + city + ' 一週天氣…'; },
+      weatherUpdated: function(city) { return city + ' 一週天氣已更新！'; },
+      cleaningToast: '⚡ 正在一鍵關閉背景程式並釋放記憶體…',
+      cleanDone: function(cnt, afterMb, diff) {
+        var extra = diff > 0 ? ('（釋放 +' + diff + ' MB）') : '（已達最佳狀態）';
+        return '✅ 已清理 ' + cnt + ' 個背景程式・可用 ' + afterMb + ' MB ' + extra;
+      },
+      powerOffWarn: function(sec) { return '🌙 即將於 ' + sec + ' 秒後自動關機（按任意鍵取消）'; },
+      fetchingBg: function(icon, label) { return icon + ' 隨機抓取「' + label + '」中…'; },
+      srcRandom: '（隨機免費圖庫）', srcFallback: '（備援圖庫）', srcOffline: '🖼️ 本機快取風景（離線輪播）',
+      srcStatic: '🌙 離線靜態背景', previewTag: '・預覽',
+      previewToast: function(icon, name) { return icon + ' 預覽：' + name + '（按 ▼ 換圖・按 0 恢復自動）'; },
+      autoToast: function(icon, name) { return '✨ 已恢復自動情境（目前：' + icon + ' ' + name + '）'; },
+      setLang: { title: '語系 / Language', desc: '即時切換英文或繁體中文介面（預設英文）' },
+      setLoc: { title: '地區 / 天氣位置', desc: '預設依系統內定位置；按確定鍵可輸入英文城市名稱' },
+      setFrameMin: { title: '自動進入電子相框時間', desc: '無操作達此時間後自動隱藏程式列並調暗畫面' },
+      setOffMin: { title: '自動關機（省電待機）時間', desc: '在 Sharp Home 連續無操作達此時間後停止音樂並關閉螢幕' },
+      setBright: { title: '電子相框畫面亮度', desc: '進入電子相框模式後的螢幕亮度百分比' },
+      setInterval: { title: '電子相框換圖間隔', desc: '電子相框模式下自動切換隨機風景圖的頻率' },
+      setSpotify: { title: '相框無音樂時自動播 Spotify', desc: '進入電子相框時若未播放音樂，自動啟動 Spotify 放鬆歌單' },
+      setPreview: { title: '立即預覽電子相框模式', desc: '套用目前亮度與間隔設定立刻進入電子相框', btn: '立即預覽' },
+      setTv: { title: '開啟電視系統設定', desc: '前往 Sharp Android TV 原廠系統設定頁面', btn: '開啟設定 ↗' },
+      wmo: {
+        clearDay: '晴朗', clearNight: '晴朗微涼', mainlyClear: '大致晴朗',
+        partly: '多雲時晴', overcast: '陰天多雲', fog: '起霧薄霧', drizzle: '毛毛細雨',
+        lightRain: '短暫小雨', showers: '陣雨', heavyRain: '大雨', storm: '雷陣雨', cloudy: '多雲'
+      }
+    }
+  };
+
   var RANDOM_SCENES = {
     night: {
-      name: '世界夜景', icon: '🌃',
+      nameEn: 'City Nightscapes', nameZh: '世界夜景', icon: '🌃',
       queries: [
-        { q: 'city night',       label: '世界城市夜景' },
-        { q: 'cityscape night',  label: '世界都會夜景' },
-        { q: 'night skyline',    label: '璀璨天際線夜景' },
-        { q: 'tokyo night',      label: '日本・東京夜景' },
-        { q: 'japan night',      label: '日本夜晚街景' },
-        { q: 'new york night',   label: '美國・紐約夜景' },
-        { q: 'london night',     label: '英國・倫敦夜景' },
-        { q: 'hong kong night',  label: '香港・維港夜景' },
-        { q: 'paris night',      label: '法國・巴黎夜景' },
-        { q: 'shanghai night',   label: '上海・外灘夜景' }
+        { q: 'city night',       en: 'World City Night',    zh: '世界城市夜景' },
+        { q: 'cityscape night',  en: 'Metropolis Night',    zh: '世界都會夜景' },
+        { q: 'night skyline',    en: 'Glowing Skyline',     zh: '璀璨天際線夜景' },
+        { q: 'tokyo night',      en: 'Tokyo, Japan',        zh: '日本・東京夜景' },
+        { q: 'japan night',      en: 'Japan Night Street',  zh: '日本夜晚街景' },
+        { q: 'new york night',   en: 'New York, USA',       zh: '美國・紐約夜景' },
+        { q: 'london night',     en: 'London, UK',          zh: '英國・倫敦夜景' },
+        { q: 'hong kong night',  en: 'Hong Kong Harbor',    zh: '香港・維港夜景' },
+        { q: 'paris night',      en: 'Paris, France',       zh: '法國・巴黎夜景' },
+        { q: 'shanghai night',   en: 'Shanghai Bund',       zh: '上海・外灘夜景' }
       ],
       fallback: [
-        { id: 'fb_night_1', label: '日本・東京夜景', url: 'https://images.pexels.com/photos/31223311/pexels-photo-31223311.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
-        { id: 'fb_night_2', label: '香港・維多利亞港夜景', url: 'https://images.pexels.com/photos/35037182/pexels-photo-35037182.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
-        { id: 'fb_night_3', label: '台灣・台北 101 夜景', url: 'https://images.pexels.com/photos/5149096/pexels-photo-5149096.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
-        { id: 'fb_night_4', label: '美國・紐約曼哈頓夜景', url: 'https://images.pexels.com/photos/3075993/pexels-photo-3075993.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
+        { id: 'fb_night_1', en: 'Tokyo, Japan',       zh: '日本・東京夜景',       url: 'https://images.pexels.com/photos/31223311/pexels-photo-31223311.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_night_2', en: 'Hong Kong Harbor',   zh: '香港・維多利亞港夜景', url: 'https://images.pexels.com/photos/35037182/pexels-photo-35037182.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_night_3', en: 'Taipei 101, Taiwan', zh: '台灣・台北 101 夜景',  url: 'https://images.pexels.com/photos/5149096/pexels-photo-5149096.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_night_4', en: 'Manhattan, NY',      zh: '美國・紐約曼哈頓夜景', url: 'https://images.pexels.com/photos/3075993/pexels-photo-3075993.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
       ]
     },
     rain: {
-      name: '雨天風景', icon: '🌧️',
+      nameEn: 'Rainy Scenes', nameZh: '雨天風景', icon: '🌧️',
       queries: [
-        { q: 'rainy',       label: '雨天風景' },
-        { q: 'rain city',   label: '雨中城市街景' },
-        { q: 'rain night',  label: '雨夜燈火街景' },
-        { q: 'rain drops',  label: '細雨窗景水珠' }
+        { q: 'rainy',      en: 'Rainy Landscape', zh: '雨天風景' },
+        { q: 'rain city',  en: 'Rainy City',      zh: '雨中城市街景' },
+        { q: 'rain night', en: 'Rainy Night',     zh: '雨夜燈火街景' },
+        { q: 'rain drops', en: 'Raindrops Window',zh: '細雨窗景水珠' }
       ],
       fallback: [
-        { id: 'fb_rain_1', label: '雨滴漣漪街景', url: 'https://images.pexels.com/photos/1529360/pexels-photo-1529360.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
-        { id: 'fb_rain_2', label: '深綠雨林驟雨', url: 'https://images.pexels.com/photos/13203900/pexels-photo-13203900.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
+        { id: 'fb_rain_1', en: 'Rainy Street',     zh: '雨滴漣漪街景', url: 'https://images.pexels.com/photos/1529360/pexels-photo-1529360.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_rain_2', en: 'Rainforest Shower',zh: '深綠雨林驟雨', url: 'https://images.pexels.com/photos/13203900/pexels-photo-13203900.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
       ]
     },
     sunrise: {
-      name: '凌晨日出', icon: '🌅',
+      nameEn: 'Sunrise', nameZh: '凌晨日出', icon: '🌅',
       queries: [
-        { q: 'sunrise',           label: '凌晨日出風景' },
-        { q: 'sunrise mountains', label: '群山日出曙光' },
-        { q: 'sunrise ocean',     label: '海岸金色日出' }
+        { q: 'sunrise',           en: 'Morning Sunrise',  zh: '凌晨日出風景' },
+        { q: 'sunrise mountains', en: 'Mountain Sunrise', zh: '群山日出曙光' },
+        { q: 'sunrise ocean',     en: 'Ocean Sunrise',    zh: '海岸金色日出' }
       ],
       fallback: [
-        { id: 'fb_sr_1', label: '海岸金色日出', url: 'https://images.pexels.com/photos/3845506/pexels-photo-3845506.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
-        { id: 'fb_sr_2', label: '雪山日照金山', url: 'https://images.pexels.com/photos/11273144/pexels-photo-11273144.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
+        { id: 'fb_sr_1', en: 'Golden Ocean Sunrise', zh: '海岸金色日出', url: 'https://images.pexels.com/photos/3845506/pexels-photo-3845506.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_sr_2', en: 'Alpine Sunrise',       zh: '雪山日照金山', url: 'https://images.pexels.com/photos/11273144/pexels-photo-11273144.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
       ]
     },
     sunset: {
-      name: '黃昏夕陽', icon: '🌇',
+      nameEn: 'Sunset', nameZh: '黃昏夕陽', icon: '🌇',
       queries: [
-        { q: 'sunset',           label: '夕陽晚霞風景' },
-        { q: 'sunset ocean',     label: '海面金色落日' },
-        { q: 'sunset city',      label: '都會黃昏暮色' },
-        { q: 'sunset mountains', label: '群山橘紅落日' }
+        { q: 'sunset',           en: 'Sunset Glow',      zh: '夕陽晚霞風景' },
+        { q: 'sunset ocean',     en: 'Ocean Sunset',     zh: '海面金色落日' },
+        { q: 'sunset city',      en: 'City Dusk',        zh: '都會黃昏暮色' },
+        { q: 'sunset mountains', en: 'Mountain Sunset',  zh: '群山橘紅落日' }
       ],
       fallback: [
-        { id: 'fb_ss_1', label: '英國・倫敦黃金黃昏', url: 'https://images.pexels.com/photos/460672/pexels-photo-460672.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
-        { id: 'fb_ss_2', label: '金色海面落日餘暉', url: 'https://images.pexels.com/photos/189349/pexels-photo-189349.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
+        { id: 'fb_ss_1', en: 'London Golden Dusk', zh: '英國・倫敦黃金黃昏', url: 'https://images.pexels.com/photos/460672/pexels-photo-460672.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_ss_2', en: 'Golden Sea Sunset',  zh: '金色海面落日餘暉',   url: 'https://images.pexels.com/photos/189349/pexels-photo-189349.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
       ]
     },
     day: {
-      name: '白天風景', icon: '🏞️',
+      nameEn: 'Daytime Landscapes', nameZh: '白天風景', icon: '🏞️',
       queries: [
-        { q: 'nature landscape', label: '壯闊自然風光' },
-        { q: 'mountains lake',   label: '高山湖泊風景' },
-        { q: 'ocean landscape',  label: '碧海藍天海岸' }
+        { q: 'nature landscape', en: 'Nature Landscape', zh: '壯闊自然風光' },
+        { q: 'mountains lake',   en: 'Alpine Lake',      zh: '高山湖泊風景' },
+        { q: 'ocean landscape',  en: 'Coastal Ocean',    zh: '碧海藍天海岸' }
       ],
       fallback: [
-        { id: 'fb_day_1', label: '晴朗壯闊高山湖泊', url: 'https://images.pexels.com/photos/417074/pexels-photo-417074.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
-        { id: 'fb_day_2', label: '碧海藍天木棧道', url: 'https://images.pexels.com/photos/462024/pexels-photo-462024.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
+        { id: 'fb_day_1', en: 'Alpine Lake',    zh: '晴朗壯闊高山湖泊', url: 'https://images.pexels.com/photos/417074/pexels-photo-417074.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' },
+        { id: 'fb_day_2', en: 'Ocean Boardwalk',zh: '碧海藍天木棧道',   url: 'https://images.pexels.com/photos/462024/pexels-photo-462024.jpeg?auto=compress&cs=tinysrgb&w=1920&h=1080&fit=crop' }
       ]
     }
   };
 
   var DOCK_ITEMS = [
     {
-      id: 'smarttube', label: 'SmartTube', bg: 'linear-gradient(135deg,#ef4444,#b91c1c)',
+      id: 'smarttube', fixedLabel: 'SmartTube', bg: 'linear-gradient(135deg,#ef4444,#b91c1c)',
       svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>',
       action: function() { launch('org.smarttube.stable'); }
     },
     {
-      id: 'netflix', label: 'Netflix', bg: 'linear-gradient(135deg,#dc2626,#7f1d1d)',
+      id: 'netflix', fixedLabel: 'Netflix', bg: 'linear-gradient(135deg,#dc2626,#7f1d1d)',
       svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M6 3h3.2l5.6 13.5V3H18v18h-3.1L9.2 7.4V21H6V3z"/></svg>',
       action: function() { launch('com.netflix.ninja'); }
     },
     {
-      id: 'spotify', label: 'Spotify', bg: 'linear-gradient(135deg,#22c55e,#15803d)',
+      id: 'spotify', fixedLabel: 'Spotify', bg: 'linear-gradient(135deg,#22c55e,#15803d)',
       svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M5 9.5c4.5-1.5 9.5-1.2 14 .8"/><path d="M6.5 13.5c3.8-1.1 7.8-.9 11.2.7"/><path d="M8 17.2c3-.8 6-.6 8.5.6"/></svg>',
       action: function() { launch('com.spotify.tv.android'); }
     },
     {
-      id: 'tv', label: '電視 / 訊號源', bg: 'linear-gradient(135deg,#0284c7,#1d4ed8)',
+      id: 'tv', i18nKey: 'tv', bg: 'linear-gradient(135deg,#0284c7,#1d4ed8)',
       svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>',
       action: function() { launch('jp.co.sharp.av.android.smartcentral'); }
     },
     {
-      id: 'allapps', label: '所有應用程式', bg: 'linear-gradient(135deg,#6366f1,#4338ca)',
+      id: 'allapps', i18nKey: 'allapps', bg: 'linear-gradient(135deg,#6366f1,#4338ca)',
       svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="#fff"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
       action: function() { openAllApps(); }
     },
     {
-      id: 'settings', label: 'Sharp 設定', bg: 'linear-gradient(135deg,#475569,#1e293b)',
+      id: 'settings', i18nKey: 'settings', bg: 'linear-gradient(135deg,#475569,#1e293b)',
       svg: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
       action: function() { openSettingsModal(); }
     },
     {
-      id: 'cleanbg', label: '清理背景程式', bg: 'linear-gradient(135deg,#10b981,#0f766e)',
+      id: 'cleanbg', i18nKey: 'cleanbg', bg: 'linear-gradient(135deg,#10b981,#0f766e)',
       svg: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>',
       action: function() { cleanBackgroundApps(); }
     }
   ];
 
-  var SETTINGS_KEY = 'sharp_home_settings_v1';
+  // Defaults: English UI + System Default Location
   var userSettings = {
-    photoFrameMin: 5,       // 預設 5 分鐘進入電子相框模式 (0=關閉)
-    autoPowerOffMin: 30,    // 預設 30 分鐘自動關機進入待機 (0=關閉)
-    frameBrightness: 20,    // 預設 20% 電子相框畫面亮度
-    frameIntervalSec: 30,   // 預設 30 秒變換背景圖
-    autoSpotify: true       // 預設無音樂時自動播 Spotify
+    lang: 'en',
+    locationMode: 'system', // 'system' | 'custom'
+    customCity: '',
+    customCountry: '',
+    customLat: null,
+    customLon: null,
+    customTz: 'auto',
+    photoFrameMin: 5,
+    autoPowerOffMin: 30,
+    frameBrightness: 20,
+    frameIntervalSec: 30,
+    autoSpotify: true
   };
+
+  var systemLocation = {
+    cityEn: 'Taipei',
+    cityZh: '台北市',
+    lat: 25.0330,
+    lon: 121.5654,
+    tz: 'Asia/Taipei',
+    needsGeocode: false
+  };
+
+  function L() { return I18N[userSettings.lang] || I18N.en; }
+  function isZh() { return userSettings.lang === 'zh-TW'; }
+
+  function getActiveLocation() {
+    if (userSettings.locationMode === 'custom' && userSettings.customCity
+        && userSettings.customLat != null && userSettings.customLon != null) {
+      return {
+        label: userSettings.customCity,
+        fullLabel: userSettings.customCountry
+          ? (userSettings.customCity + ', ' + userSettings.customCountry)
+          : userSettings.customCity,
+        lat: userSettings.customLat,
+        lon: userSettings.customLon,
+        tz: userSettings.customTz || 'auto',
+        cacheKey: CACHE_KEY_PREFIX + userSettings.customCity.toLowerCase().replace(/[^a-z0-9]/g, '_')
+      };
+    }
+    var sysName = isZh() ? (systemLocation.cityZh || systemLocation.cityEn) : systemLocation.cityEn;
+    return {
+      label: sysName,
+      fullLabel: sysName,
+      lat: systemLocation.lat,
+      lon: systemLocation.lon,
+      tz: systemLocation.tz || 'auto',
+      cacheKey: CACHE_KEY_PREFIX + 'sys_' + systemLocation.cityEn.toLowerCase().replace(/[^a-z0-9]/g, '_')
+    };
+  }
+
   var SETTINGS_SCHEMA = [
     {
-      key: 'photoFrameMin', title: '自動進入電子相框時間', desc: '無操作達此時間後自動隱藏程式列並調暗畫面',
+      key: 'lang', i18n: 'setLang',
+      options: ['en', 'zh-TW'],
+      fmt: function(v) { return v === 'zh-TW' ? '繁體中文' : 'English'; }
+    },
+    {
+      key: 'locationMode', i18n: 'setLoc', isLocation: true,
+      fmt: function() {
+        var sysName = isZh() ? (systemLocation.cityZh || systemLocation.cityEn) : systemLocation.cityEn;
+        if (userSettings.locationMode === 'custom' && userSettings.customCity) {
+          return userSettings.customCity + ' ✎';
+        }
+        return L().systemPrefix(sysName);
+      }
+    },
+    {
+      key: 'photoFrameMin', i18n: 'setFrameMin',
       options: [0, 1, 3, 5, 10, 15, 30],
-      fmt: function(v) { return v === 0 ? '關閉' : (v + ' 分鐘'); }
+      fmt: function(v) { return v === 0 ? L().offLabel : L().minFull(v); }
     },
     {
-      key: 'autoPowerOffMin', title: '自動關機（省電待機）時間', desc: '在 Sharp Home 連續無操作達此時間後停止音樂並關閉螢幕',
+      key: 'autoPowerOffMin', i18n: 'setOffMin',
       options: [0, 1, 10, 15, 30, 45, 60, 90, 120],
-      fmt: function(v) { return v === 0 ? '關閉' : (v + ' 分鐘'); }
+      fmt: function(v) { return v === 0 ? L().offLabel : L().minFull(v); }
     },
     {
-      key: 'frameBrightness', title: '電子相框畫面亮度', desc: '進入電子相框模式後的螢幕亮度百分比',
+      key: 'frameBrightness', i18n: 'setBright',
       options: [10, 20, 30, 40, 50, 70, 100],
       fmt: function(v) { return v + '%'; }
     },
     {
-      key: 'frameIntervalSec', title: '電子相框換圖間隔', desc: '電子相框模式下自動切換隨機風景圖的頻率',
+      key: 'frameIntervalSec', i18n: 'setInterval',
       options: [15, 30, 60, 180],
-      fmt: function(v) { return v < 60 ? (v + ' 秒') : ((v / 60) + ' 分鐘'); }
+      fmt: function(v) { return v < 60 ? L().secFull(v) : L().minFull(v / 60); }
     },
     {
-      key: 'autoSpotify', title: '相框無音樂時自動播 Spotify', desc: '進入電子相框時若未播放音樂，自動啟動 Spotify 放鬆歌單',
+      key: 'autoSpotify', i18n: 'setSpotify',
       options: [true, false],
-      fmt: function(v) { return v ? '開啟' : '關閉'; }
+      fmt: function(v) { return v ? L().onLabel : L().offLabel; }
     },
-    {
-      action: 'previewFrame', title: '立即預覽電子相框模式', desc: '套用目前亮度與間隔設定立刻進入電子相框',
-      btnText: '立即預覽'
-    },
-    {
-      action: 'tvSettings', title: '開啟電視系統設定', desc: '前往 Sharp Android TV 原廠系統設定頁面',
-      btnText: '開啟設定 ↗'
-    }
+    { action: 'previewFrame', i18n: 'setPreview' },
+    { action: 'tvSettings', i18n: 'setTv' }
+  ];
+
+  var KB_LAYOUT = [
+    ['Q','W','E','R','T','Y','U','I','O','P'],
+    ['A','S','D','F','G','H','J','K','L'],
+    ['Z','X','C','V','B','N','M','-',','],
+    ['SPACE','DEL','CLEAR','SYSTEM','SAVE']
   ];
 
   function loadUserSettings() {
@@ -607,6 +833,12 @@
           if (obj.hasOwnProperty(k)) userSettings[k] = obj[k];
         }
       }
+      if (userSettings.lang !== 'en' && userSettings.lang !== 'zh-TW') {
+        userSettings.lang = 'en';
+      }
+      if (userSettings.locationMode !== 'system' && userSettings.locationMode !== 'custom') {
+        userSettings.locationMode = 'system';
+      }
     } catch (e) {}
   }
 
@@ -614,15 +846,37 @@
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(userSettings)); } catch (e) {}
   }
 
+  function loadSystemLocation() {
+    if (window.TvBridge && TvBridge.getSystemLocationJson) {
+      try {
+        var loc = JSON.parse(TvBridge.getSystemLocationJson());
+        if (loc && loc.cityEn) {
+          systemLocation = loc;
+          if (loc.needsGeocode && TvBridge.resolveCityLocation) {
+            TvBridge.resolveCityLocation(loc.cityEn, true);
+          }
+        }
+      } catch (e) {}
+    }
+  }
+
   var focusIdx = 0;
-  var focusZone = 'dock'; // 'dock' | 'media'
-  var mediaFocusIdx = 1;  // default on Play/Pause button
+  var focusZone = 'dock';
+  var mediaFocusIdx = 1;
   var mediaState = { active: false, playing: false, durationMs: 0, positionMs: 0, ts: 0 };
+  var lastWeatherData = null;
+  var lastBgInfo = null; // { icon, en, zh, srcType }
   var modalOpen = false;
   var modalApps = [];
   var modalIdx = 0;
   var settingsOpen = false;
   var settingsIdx = 0;
+  var cityModalOpen = false;
+  var cityDraft = '';
+  var cityKbRow = 0;
+  var cityKbCol = 0;
+  var citySearching = false;
+
   var clockTimer = null;
   var bgTimer = null;
   var idleTimer = null;
@@ -632,7 +886,7 @@
   var isPhotoFrame = false;
   var isSleepMode = false;
   var isForeground = true;
-  var NORMAL_BG_MS = 3 * 60 * 1000;   // 3 minutes normal slideshow
+  var NORMAL_BG_MS = 3 * 60 * 1000;
   var lastWeatherFetch = 0;
   var currentWeatherCode = 0;
   var retryCount = 0;
@@ -640,11 +894,22 @@
   var activeSceneKey = '';
   var lastQueryIdx = -1;
   var bgReqToken = 0;
-  var bgFallbackStage = 0; // 0=wallhaven, 1=pexels, 2=offline local cache
+  var bgFallbackStage = 0;
   var manualSceneOverride = null;
   var SCENE_ORDER = [null, 'night', 'rain', 'sunrise', 'sunset', 'day'];
+  var appVersionName = '1.8.0';
 
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
   function showToast(msg, durationMs) {
     var t = document.getElementById('toast');
@@ -659,7 +924,7 @@
   }
 
   function cleanBackgroundApps() {
-    showToast('⚡ 正在一鍵關閉背景程式並釋放記憶體…', 4000);
+    showToast(L().cleaningToast, 4000);
     if (window.TvBridge && TvBridge.killBackgroundApps) {
       TvBridge.killBackgroundApps();
     }
@@ -667,11 +932,9 @@
 
   window.onCleanupDone = function(killedCount, beforeMb, afterMb, totalMb) {
     if (totalMb > 0) {
-      document.getElementById('memText').textContent = '・可用 RAM ' + afterMb + '/' + totalMb + ' MB';
+      document.getElementById('memText').textContent = ' · ' + L().availRam + ' ' + afterMb + '/' + totalMb + ' MB';
     }
-    var diff = afterMb - beforeMb;
-    var diffText = diff > 0 ? ('（釋放 +' + diff + ' MB）') : '（已達最佳狀態）';
-    showToast('✅ 已清理 ' + killedCount + ' 個背景程式・可用 ' + afterMb + ' MB ' + diffText, 3200);
+    showToast(L().cleanDone(killedCount, afterMb, afterMb - beforeMb), 3200);
   };
 
   function detectSceneKey() {
@@ -679,10 +942,24 @@
     if (currentWeatherCode >= 51) return 'rain';
     var now = new Date();
     var mins = now.getHours() * 60 + now.getMinutes();
-    if (mins >= 300 && mins < 480) return 'sunrise';   // 05:00 - 07:59 凌晨日出
-    if (mins >= 990 && mins < 1140) return 'sunset';   // 16:30 - 18:59 下午接近晚上黃昏
-    if (mins >= 1140 || mins < 300) return 'night';    // 19:00 - 04:59 晚上世界各國夜景
-    return 'day';                                      // 08:00 - 16:29 白天風景
+    if (mins >= 300 && mins < 480) return 'sunrise';
+    if (mins >= 990 && mins < 1140) return 'sunset';
+    if (mins >= 1140 || mins < 300) return 'night';
+    return 'day';
+  }
+
+  function renderSceneTag() {
+    var tag = document.getElementById('sceneTag');
+    if (!lastBgInfo) return;
+    if (lastBgInfo.srcType === 'offline') {
+      tag.textContent = L().srcOffline + (manualSceneOverride ? L().previewTag : '');
+    } else if (lastBgInfo.srcType === 'static') {
+      tag.textContent = L().srcStatic;
+    } else {
+      var lbl = isZh() ? lastBgInfo.zh : lastBgInfo.en;
+      var suffix = lastBgInfo.srcType === 'fallback' ? L().srcFallback : L().srcRandom;
+      tag.textContent = lastBgInfo.icon + ' ' + lbl + suffix + (manualSceneOverride ? L().previewTag : '');
+    }
   }
 
   function loadRandomBackground(sceneKey, manualToast) {
@@ -700,12 +977,12 @@
     bgFallbackStage = 0;
 
     if (manualToast) {
-      showToast(sc.icon + ' 隨機抓取「' + picked.label + '」中…', 2500);
+      showToast(L().fetchingBg(sc.icon, isZh() ? picked.zh : picked.en), 2500);
     }
 
     if (window.TvBridge && TvBridge.fetchRandomWallpaper) {
-      var fullLabel = sc.icon + ' ' + picked.label + '（隨機免費圖庫）';
-      TvBridge.fetchRandomWallpaper(picked.q, fullLabel, token);
+      var payload = JSON.stringify({ icon: sc.icon, en: picked.en, zh: picked.zh, srcType: 'random' });
+      TvBridge.fetchRandomWallpaper(picked.q, payload, token);
     }
   }
 
@@ -724,25 +1001,34 @@
       var img = document.getElementById('bgImg');
       img.src = localUrl;
       img.classList.add('visible');
-      var tag = document.getElementById('sceneTag');
-      tag.textContent = label + (manualSceneOverride ? '・預覽' : '');
+      try {
+        if (label && label.charAt(0) === '{') {
+          lastBgInfo = JSON.parse(label);
+        } else if (label && label.indexOf('離線輪播') !== -1) {
+          lastBgInfo = { srcType: 'offline' };
+        } else {
+          lastBgInfo = { icon: '🌏', en: label || '', zh: label || '', srcType: 'random' };
+        }
+      } catch (e) {
+        lastBgInfo = { srcType: 'offline' };
+      }
+      renderSceneTag();
     };
     pre.src = localUrl;
   };
 
   window.onBgError = function(token) {
     if (token !== bgReqToken) return;
-    // Stage 1: fallback to curated Pexels backups
     if (bgFallbackStage === 0) {
       bgFallbackStage = 1;
       var sc = RANDOM_SCENES[activeSceneKey] || RANDOM_SCENES.night;
       if (sc.fallback && sc.fallback.length > 0 && window.TvBridge && TvBridge.loadBackgroundImage) {
         var fb = sc.fallback[Math.floor(Math.random() * sc.fallback.length)];
-        TvBridge.loadBackgroundImage(fb.id, fb.url, sc.icon + ' ' + fb.label + '（備援圖庫）', token);
+        var payload = JSON.stringify({ icon: sc.icon, en: fb.en, zh: fb.zh, srcType: 'fallback' });
+        TvBridge.loadBackgroundImage(fb.id, fb.url, payload, token);
         return;
       }
     }
-    // Stage 2: offline fallback -> rotate local cached 1080p wallpapers seamlessly
     if (bgFallbackStage <= 1) {
       bgFallbackStage = 2;
       if (window.TvBridge && TvBridge.loadOfflineCachedBackground) {
@@ -750,25 +1036,24 @@
         return;
       }
     }
-    var tag = document.getElementById('sceneTag');
-    if (tag.textContent.indexOf('載入') !== -1) {
-      tag.textContent = '🌙 離線靜態背景';
-    }
+    lastBgInfo = { srcType: 'static' };
+    renderSceneTag();
   };
 
   function wmoInfo(code, isDay) {
+    var w = L().wmo;
     var day = (isDay === undefined || isDay === 1);
-    if (code === 0) return { desc: day ? '晴朗' : '晴朗微涼', type: day ? 'sun' : 'moon' };
-    if (code === 1) return { desc: '大致晴朗', type: day ? 'sun' : 'moon' };
-    if (code === 2) return { desc: '多雲時晴', type: 'partly' };
-    if (code === 3) return { desc: '陰天多雲', type: 'cloud' };
-    if (code === 45 || code === 48) return { desc: '起霧薄霧', type: 'fog' };
-    if (code >= 51 && code <= 57) return { desc: '毛毛細雨', type: 'drizzle' };
-    if (code === 61 || code === 80) return { desc: '短暫小雨', type: 'rain' };
-    if (code === 63 || code === 81) return { desc: '陣雨', type: 'rain' };
-    if (code === 65 || code === 82) return { desc: '大雨', type: 'heavyrain' };
-    if (code >= 95) return { desc: '雷陣雨', type: 'storm' };
-    return { desc: '多雲', type: 'cloud' };
+    if (code === 0) return { desc: day ? w.clearDay : w.clearNight, type: day ? 'sun' : 'moon' };
+    if (code === 1) return { desc: w.mainlyClear, type: day ? 'sun' : 'moon' };
+    if (code === 2) return { desc: w.partly, type: 'partly' };
+    if (code === 3) return { desc: w.overcast, type: 'cloud' };
+    if (code === 45 || code === 48) return { desc: w.fog, type: 'fog' };
+    if (code >= 51 && code <= 57) return { desc: w.drizzle, type: 'drizzle' };
+    if (code === 61 || code === 80) return { desc: w.lightRain, type: 'rain' };
+    if (code === 63 || code === 81) return { desc: w.showers, type: 'rain' };
+    if (code === 65 || code === 82) return { desc: w.heavyRain, type: 'heavyrain' };
+    if (code >= 95) return { desc: w.storm, type: 'storm' };
+    return { desc: w.cloudy, type: 'cloud' };
   }
 
   function weatherSvg(type, size) {
@@ -841,14 +1126,14 @@
     var hint = document.getElementById('hintLeft');
     if (isPhotoFrame) {
       var intText = userSettings.frameIntervalSec < 60
-        ? (userSettings.frameIntervalSec + '秒')
-        : ((userSettings.frameIntervalSec / 60) + '分');
-      var offText = userSettings.autoPowerOffMin > 0 ? ('・' + userSettings.autoPowerOffMin + '分關機') : '';
-      hint.textContent = '🖼️ 電子相框（亮度 ' + userSettings.frameBrightness + '%・' + intText + '換圖' + offText + '・按任意鍵返回）';
+        ? (userSettings.frameIntervalSec + L().secUnit)
+        : ((userSettings.frameIntervalSec / 60) + L().minUnit);
+      var offText = userSettings.autoPowerOffMin > 0 ? L().offSuffix(userSettings.autoPowerOffMin) : '';
+      hint.textContent = L().hintFrame(userSettings.frameBrightness, intText, offText);
     } else if (mediaState && mediaState.active) {
-      hint.textContent = '◀ ▶ 選擇　● 開啟　▲ 控制音樂　▼ 隨機換背景';
+      hint.textContent = L().hintMedia;
     } else {
-      hint.textContent = '◀ ▶ 選擇　● 開啟　▲ 更新天氣　▼ 隨機換背景';
+      hint.textContent = L().hintNormal;
     }
   }
 
@@ -860,7 +1145,7 @@
 
   function resetPowerOffTimer() {
     clearPowerOffTimers();
-    if (!isForeground || isSleepMode || modalOpen || settingsOpen) return;
+    if (!isForeground || isSleepMode || modalOpen || settingsOpen || cityModalOpen) return;
     if (!userSettings.autoPowerOffMin || userSettings.autoPowerOffMin <= 0) return;
 
     var totalMs = userSettings.autoPowerOffMin * 60 * 1000;
@@ -869,14 +1154,14 @@
 
     powerOffTimer = setTimeout(function() {
       powerOffCountdown = 15;
-      showToast('🌙 即將於 ' + powerOffCountdown + ' 秒後自動關機（按任意鍵取消）', 2000);
+      showToast(L().powerOffWarn(powerOffCountdown), 2000);
       powerOffWarnTimer = setInterval(function() {
         powerOffCountdown--;
         if (powerOffCountdown <= 0) {
           clearPowerOffTimers();
           triggerSleepShutdown();
         } else {
-          showToast('🌙 即將於 ' + powerOffCountdown + ' 秒後自動關機（按任意鍵取消）', 1500);
+          showToast(L().powerOffWarn(powerOffCountdown), 1500);
         }
       }, 1000);
     }, waitMs);
@@ -906,7 +1191,7 @@
 
   function resetIdleTimer() {
     if (idleTimer) { clearTimeout(idleTimer); idleTimer = null; }
-    if (!isForeground || isPhotoFrame || isSleepMode || modalOpen || settingsOpen) return;
+    if (!isForeground || isPhotoFrame || isSleepMode || modalOpen || settingsOpen || cityModalOpen) return;
     if (!userSettings.photoFrameMin || userSettings.photoFrameMin <= 0) return;
     idleTimer = setTimeout(function() {
       enterPhotoFrame();
@@ -915,6 +1200,7 @@
 
   function enterPhotoFrame() {
     if (isPhotoFrame) return;
+    if (cityModalOpen) closeCityModal();
     if (modalOpen) closeAllApps();
     if (settingsOpen) closeSettingsModal();
     isPhotoFrame = true;
@@ -944,6 +1230,23 @@
     resetPowerOffTimer();
   }
 
+  function renderMediaLabels() {
+    var m = L().media;
+    document.getElementById('mediaPrevBtn').textContent = m.prev;
+    document.getElementById('mediaNextBtn').textContent = m.next;
+    document.getElementById('mediaFullBtn').textContent = m.full;
+    if (mediaState && mediaState.active) {
+      document.getElementById('mediaSource').textContent =
+        (mediaState.appName || m.defaultApp) + (isZh() ? '・' : ' · ') + (mediaState.playing ? m.playing : m.paused);
+      document.getElementById('mediaPlayBtn').textContent = mediaState.playing ? m.pause : m.play;
+      var sub = mediaState.artist || '';
+      if (mediaState.album && mediaState.album !== mediaState.artist) {
+        sub = sub ? (sub + ' · ' + mediaState.album) : mediaState.album;
+      }
+      document.getElementById('mediaSub').textContent = sub || m.bgPlaying;
+    }
+  }
+
   window.onMediaState = function(jsonStr) {
     try {
       var st = JSON.parse(jsonStr);
@@ -969,15 +1272,8 @@
         dot.style.background = '#64748b';
       }
       document.getElementById('mediaProgFill').style.background = accent;
-      document.getElementById('mediaSource').textContent =
-        (mediaState.appName || '媒體') + '・' + (mediaState.playing ? '播放中' : '已暫停');
       document.getElementById('mediaTitle').textContent = mediaState.title || '--';
-      var sub = mediaState.artist || '';
-      if (mediaState.album && mediaState.album !== mediaState.artist) {
-        sub = sub ? (sub + ' · ' + mediaState.album) : mediaState.album;
-      }
-      document.getElementById('mediaSub').textContent = sub || '背景播放中';
-      document.getElementById('mediaPlayBtn').textContent = mediaState.playing ? '⏸ 暫停' : '▶ 播放';
+      renderMediaLabels();
 
       var artImg = document.getElementById('mediaArtImg');
       var artFb = document.getElementById('mediaArtFallback');
@@ -1015,20 +1311,40 @@
     var now = new Date();
     document.getElementById('clockHm').textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
     document.getElementById('clockSec').textContent = pad(now.getSeconds());
-    document.getElementById('dateText').textContent =
-      now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日　' + WEEKDAYS[now.getDay()];
+    if (isZh()) {
+      document.getElementById('dateText').textContent =
+        now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日　' + L().weekdays[now.getDay()];
+    } else {
+      document.getElementById('dateText').textContent =
+        L().weekdays[now.getDay()] + ', ' + L().months[now.getMonth()] + ' ' + now.getDate() + ', ' + now.getFullYear();
+    }
     updateMediaProgressTick();
   }
 
   function updateMem() {
+    if (window.TvBridge && TvBridge.getMemInfoJson) {
+      try {
+        var m = JSON.parse(TvBridge.getMemInfoJson());
+        if (m && m.totalMb > 0) {
+          document.getElementById('memText').textContent = ' · ' + L().availRam + ' ' + m.availMb + '/' + m.totalMb + ' MB';
+          return;
+        }
+      } catch (e) {}
+    }
     if (window.TvBridge && TvBridge.getMemSummary) {
-      var m = TvBridge.getMemSummary();
-      document.getElementById('memText').textContent = m ? '・' + m : '';
+      var s = TvBridge.getMemSummary();
+      document.getElementById('memText').textContent = s ? ' · ' + s : '';
     }
   }
 
   function renderWeather(data) {
-    if (!data || !data.current || !data.daily) return;
+    var loc = getActiveLocation();
+    document.getElementById('cwCity').textContent = loc.label;
+    if (!data || !data.current || !data.daily) {
+      document.getElementById('cwDesc').textContent = L().updating;
+      return;
+    }
+    lastWeatherData = data;
     var cur = data.current;
     currentWeatherCode = cur.weather_code || 0;
     var info = wmoInfo(cur.weather_code, cur.is_day);
@@ -1041,7 +1357,9 @@
       ? (Math.round(d.temperature_2m_max[0]) + '°/' + Math.round(d.temperature_2m_min[0]) + '°')
       : '--°/--°';
     document.getElementById('cwMeta').textContent =
-      '體感 ' + Math.round(cur.apparent_temperature) + '° · 濕度 ' + Math.round(cur.relative_humidity_2m) + '% · 今日 ' + rangeStr;
+      L().feels + ' ' + Math.round(cur.apparent_temperature) + '° · '
+      + L().humidity + ' ' + Math.round(cur.relative_humidity_2m) + '% · '
+      + L().today + ' ' + rangeStr;
 
     var grid = document.getElementById('forecastGrid');
     var html = '';
@@ -1049,7 +1367,7 @@
     for (var i = 0; i < len; i++) {
       var parts = d.time[i].split('-');
       var dt = new Date(parseInt(parts[0],10), parseInt(parts[1],10) - 1, parseInt(parts[2],10));
-      var name = i === 0 ? '今天' : (i === 1 ? '明天' : SHORT_DAYS[dt.getDay()]);
+      var name = i === 0 ? L().today : (i === 1 ? L().tomorrow : L().shortDays[dt.getDay()]);
       var dateStr = (dt.getMonth() + 1) + '/' + dt.getDate();
       var di = wmoInfo(d.weather_code[i], 1);
       var tmax = Math.round(d.temperature_2m_max[i]);
@@ -1074,9 +1392,10 @@
       data._savedAt = Date.now();
       lastWeatherFetch = Date.now();
       retryCount = 0;
-      try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) {}
+      var loc = getActiveLocation();
+      try { localStorage.setItem(loc.cacheKey, JSON.stringify(data)); } catch (e) {}
       renderWeather(data);
-      if (manual) showToast('高雄一週天氣已更新！');
+      if (manual) showToast(L().weatherUpdated(loc.label));
     } catch (e) {}
   };
 
@@ -1088,25 +1407,111 @@
   };
 
   function fetchWeather(manual) {
-    if (window.TvBridge && TvBridge.fetchKaohsiungWeather) {
+    var loc = getActiveLocation();
+    document.getElementById('cwCity').textContent = loc.label;
+    if (window.TvBridge && TvBridge.fetchWeather) {
+      TvBridge.fetchWeather(loc.lat, loc.lon, loc.tz, !!manual);
+    } else if (window.TvBridge && TvBridge.fetchKaohsiungWeather) {
       TvBridge.fetchKaohsiungWeather(!!manual);
     }
   }
+
+  function loadCachedWeatherForActiveLoc() {
+    var loc = getActiveLocation();
+    document.getElementById('cwCity').textContent = loc.label;
+    try {
+      var cached = localStorage.getItem(loc.cacheKey);
+      if (cached) {
+        renderWeather(JSON.parse(cached));
+        return;
+      }
+    } catch (e) {}
+    lastWeatherData = null;
+    document.getElementById('cwTemp').textContent = '--°';
+    document.getElementById('cwDesc').textContent = L().updating;
+  }
+
+  window.onCityResolved = function(jsonStr, isSystemFallback) {
+    try {
+      var res = JSON.parse(jsonStr);
+      if (isSystemFallback) {
+        systemLocation.cityEn = res.name || systemLocation.cityEn;
+        systemLocation.cityZh = res.name || systemLocation.cityZh;
+        systemLocation.lat = res.lat;
+        systemLocation.lon = res.lon;
+        systemLocation.tz = res.tz || systemLocation.tz;
+        systemLocation.needsGeocode = false;
+        if (userSettings.locationMode === 'system') {
+          fetchWeather(false);
+          if (settingsOpen) renderSettingsModal();
+        }
+        return;
+      }
+      citySearching = false;
+      userSettings.locationMode = 'custom';
+      userSettings.customCity = res.name;
+      userSettings.customCountry = res.country || res.countryCode || '';
+      userSettings.customLat = res.lat;
+      userSettings.customLon = res.lon;
+      userSettings.customTz = res.tz || 'auto';
+      saveUserSettings();
+      closeCityModal();
+      renderSettingsModal();
+      loadCachedWeatherForActiveLoc();
+      fetchWeather(false);
+      var disp = userSettings.customCountry ? (res.name + ', ' + userSettings.customCountry) : res.name;
+      showToast(L().citySaved(disp), 3000);
+    } catch (e) {
+      citySearching = false;
+      if (!isSystemFallback) {
+        document.getElementById('cityStatus').textContent = L().cityNetErr;
+      }
+    }
+  };
+
+  window.onCityResolveError = function(code, isSystemFallback) {
+    if (isSystemFallback) return;
+    citySearching = false;
+    var st = document.getElementById('cityStatus');
+    if (code === 'EMPTY') st.textContent = L().cityEmpty;
+    else if (code === 'NOT_FOUND') st.textContent = L().cityNotFound;
+    else st.textContent = L().cityNetErr;
+  };
 
   function renderDock() {
     var dock = document.getElementById('dock');
     var html = '';
     for (var i = 0; i < DOCK_ITEMS.length; i++) {
       var it = DOCK_ITEMS[i];
+      var lbl = it.fixedLabel || L().dock[it.i18nKey];
       html += '<div class="app-btn' + (i === focusIdx ? ' focused' : '') + '" data-i="' + i + '">'
         + '<div class="app-icon-box" style="background:' + it.bg + '">' + it.svg + '</div>'
-        + '<div class="app-label">' + it.label + '</div>'
+        + '<div class="app-label">' + lbl + '</div>'
         + '</div>';
     }
     dock.innerHTML = html;
   }
 
-  function updateDockFocus() {
+  function applyLanguageUI() {
+    document.getElementById('sleepCurtain').textContent = L().sleepCurtain;
+    document.getElementById('appsModalTitle').innerHTML = L().appsTitle + ' <span>' + L().appsHint + '</span>';
+    document.getElementById('settingsModalTitle').innerHTML = L().settingsTitle + ' <span>' + L().settingsHint + '</span>';
+    document.getElementById('cityModalTitle').innerHTML = L().cityTitle + ' <span>' + L().cityHint + '</span>';
+    document.getElementById('cityInputPlaceholder').textContent = L().cityPlaceholder;
+    document.getElementById('verBar').textContent = isZh()
+      ? ('Sharp Home v' + appVersionName + '（2027-01-01）')
+      : ('Sharp Home v' + appVersionName + ' (2027-01-01)');
+    renderDock();
+    updateClock();
+    updateMem();
+    updateHintText();
+    renderMediaLabels();
+    renderSceneTag();
+    if (lastWeatherData) renderWeather(lastWeatherData);
+    else document.getElementById('cwCity').textContent = getActiveLocation().label;
+    if (settingsOpen) renderSettingsModal();
+    if (cityModalOpen) renderCityModal();
+    if (modalOpen) renderModal();
     updateFocusVisuals();
   }
 
@@ -1131,14 +1536,34 @@
 
   function adjustSetting(delta) {
     var item = SETTINGS_SCHEMA[settingsIdx];
-    if (!item || !item.options) return;
+    if (!item) return;
+    if (item.isLocation) {
+      if (userSettings.locationMode === 'system' && userSettings.customCity && userSettings.customLat != null) {
+        userSettings.locationMode = 'custom';
+      } else if (userSettings.locationMode === 'custom') {
+        userSettings.locationMode = 'system';
+      } else {
+        openCityModal();
+        return;
+      }
+      saveUserSettings();
+      renderSettingsModal();
+      loadCachedWeatherForActiveLoc();
+      fetchWeather(false);
+      return;
+    }
+    if (!item.options) return;
     var curIdx = item.options.indexOf(userSettings[item.key]);
     if (curIdx === -1) curIdx = 0;
     var nextIdx = (curIdx + delta + item.options.length) % item.options.length;
     userSettings[item.key] = item.options[nextIdx];
     saveUserSettings();
     applyFrameDimmerStyle();
-    renderSettingsModal();
+    if (item.key === 'lang') {
+      applyLanguageUI();
+    } else {
+      renderSettingsModal();
+    }
   }
 
   function renderSettingsModal() {
@@ -1146,20 +1571,140 @@
     var html = '';
     for (var i = 0; i < SETTINGS_SCHEMA.length; i++) {
       var it = SETTINGS_SCHEMA[i];
+      var txt = L()[it.i18n];
       var cls = 'set-row' + (i === settingsIdx ? ' focused' : '');
       var rightHtml = '';
-      if (it.options) {
+      if (it.options || it.isLocation) {
         rightHtml = '<div class="set-val"><span class="set-arrow">◀</span><span>'
-          + it.fmt(userSettings[it.key]) + '</span><span class="set-arrow">▶</span></div>';
+          + escapeHtml(it.fmt(userSettings[it.key])) + '</span><span class="set-arrow">▶</span></div>';
       } else {
-        rightHtml = '<div class="set-action-val">' + it.btnText + '</div>';
+        rightHtml = '<div class="set-action-val">' + escapeHtml(txt.btn) + '</div>';
       }
       html += '<div class="' + cls + '">'
-        + '<div class="set-label"><div class="set-title">' + it.title + '</div>'
-        + '<div class="set-desc">' + it.desc + '</div></div>'
+        + '<div class="set-label"><div class="set-title">' + escapeHtml(txt.title) + '</div>'
+        + '<div class="set-desc">' + escapeHtml(txt.desc) + '</div></div>'
         + rightHtml + '</div>';
     }
     list.innerHTML = html;
+  }
+
+  function openCityModal() {
+    cityModalOpen = true;
+    citySearching = false;
+    cityDraft = userSettings.customCity || '';
+    cityKbRow = 0;
+    cityKbCol = 0;
+    document.getElementById('cityStatus').textContent = '';
+    renderCityModal();
+    document.getElementById('cityModal').classList.add('open');
+  }
+
+  function closeCityModal() {
+    cityModalOpen = false;
+    citySearching = false;
+    document.getElementById('cityModal').classList.remove('open');
+  }
+
+  function renderCityModal() {
+    document.getElementById('cityInputText').textContent = cityDraft + '_';
+    document.getElementById('cityInputPlaceholder').style.display = cityDraft ? 'none' : 'inline';
+    var kb = document.getElementById('cityKeyboard');
+    var html = '';
+    for (var r = 0; r < KB_LAYOUT.length; r++) {
+      html += '<div class="kb-row">';
+      var row = KB_LAYOUT[r];
+      for (var c = 0; c < row.length; c++) {
+        var code = row[c];
+        var label = code;
+        var extra = '';
+        if (code === 'SPACE') { label = L().kbSpace; extra = ' action-key'; }
+        else if (code === 'DEL') { label = L().kbDel; extra = ' action-key'; }
+        else if (code === 'CLEAR') { label = L().kbClear; extra = ' action-key'; }
+        else if (code === 'SYSTEM') { label = L().kbSystem; extra = ' action-key'; }
+        else if (code === 'SAVE') { label = L().kbSave; extra = ' action-key save-key'; }
+        var foc = (r === cityKbRow && c === cityKbCol) ? ' focused' : '';
+        html += '<div class="kb-key' + extra + foc + '">' + label + '</div>';
+      }
+      html += '</div>';
+    }
+    kb.innerHTML = html;
+  }
+
+  function appendCityChar(ch) {
+    if (cityDraft.length >= 40) return;
+    if (ch === ' ' && (cityDraft.length === 0 || cityDraft.charAt(cityDraft.length - 1) === ' ')) return;
+    cityDraft += ch;
+    document.getElementById('cityStatus').textContent = '';
+    renderCityModal();
+  }
+
+  function submitCitySearch() {
+    var trimmed = cityDraft.trim();
+    if (!trimmed) {
+      document.getElementById('cityStatus').textContent = L().cityEmpty;
+      return;
+    }
+    citySearching = true;
+    document.getElementById('cityStatus').textContent = L().citySearching;
+    if (window.TvBridge && TvBridge.resolveCityLocation) {
+      TvBridge.resolveCityLocation(trimmed, false);
+    }
+  }
+
+  function handleCityKey(key) {
+    if (key === 'BACK') { closeCityModal(); return; }
+    if (citySearching) return;
+
+    // Support physical USB/Bluetooth keyboard typing directly
+    if (key.indexOf('CHAR_') === 0) {
+      var ch = key.substring(5);
+      var needsCap = (cityDraft.length === 0 || cityDraft.charAt(cityDraft.length - 1) === ' ');
+      appendCityChar(needsCap ? ch : ch.toLowerCase());
+      return;
+    }
+    if (key === 'SPACE') { appendCityChar(' '); return; }
+    if (key === 'DEL') {
+      if (cityDraft.length > 0) cityDraft = cityDraft.substring(0, cityDraft.length - 1);
+      renderCityModal();
+      return;
+    }
+
+    var rowLen = KB_LAYOUT[cityKbRow].length;
+    if (key === 'LEFT') {
+      cityKbCol = (cityKbCol - 1 + rowLen) % rowLen;
+    } else if (key === 'RIGHT') {
+      cityKbCol = (cityKbCol + 1) % rowLen;
+    } else if (key === 'UP') {
+      cityKbRow = (cityKbRow - 1 + KB_LAYOUT.length) % KB_LAYOUT.length;
+      cityKbCol = Math.min(cityKbCol, KB_LAYOUT[cityKbRow].length - 1);
+    } else if (key === 'DOWN') {
+      cityKbRow = (cityKbRow + 1) % KB_LAYOUT.length;
+      cityKbCol = Math.min(cityKbCol, KB_LAYOUT[cityKbRow].length - 1);
+    } else if (key === 'OK') {
+      var code = KB_LAYOUT[cityKbRow][cityKbCol];
+      if (code === 'SPACE') { appendCityChar(' '); return; }
+      if (code === 'DEL') {
+        if (cityDraft.length > 0) cityDraft = cityDraft.substring(0, cityDraft.length - 1);
+        renderCityModal();
+        return;
+      }
+      if (code === 'CLEAR') { cityDraft = ''; renderCityModal(); return; }
+      if (code === 'SYSTEM') {
+        userSettings.locationMode = 'system';
+        saveUserSettings();
+        closeCityModal();
+        renderSettingsModal();
+        loadCachedWeatherForActiveLoc();
+        fetchWeather(false);
+        showToast(L().citySystemRestored(getActiveLocation().label), 2800);
+        return;
+      }
+      if (code === 'SAVE') { submitCitySearch(); return; }
+      var cap = (cityDraft.length === 0 || cityDraft.charAt(cityDraft.length - 1) === ' ');
+      appendCityChar(cap ? code : code.toLowerCase());
+      return;
+    }
+    renderCityModal();
   }
 
   function openAllApps() {
@@ -1182,19 +1727,20 @@
     var html = '';
     for (var i = 0; i < modalApps.length; i++) {
       html += '<div class="modal-app' + (i === modalIdx ? ' focused' : '') + '">'
-        + modalApps[i].label + '</div>';
+        + escapeHtml(modalApps[i].label) + '</div>';
     }
-    grid.innerHTML = html || '<div style="font-size:13px;color:#94a3b8;">無其他應用程式</div>';
+    grid.innerHTML = html || '<div style="font-size:13px;color:#94a3b8;">' + escapeHtml(L().noOtherApps) + '</div>';
   }
 
   function setScenePreview(sceneKey) {
     manualSceneOverride = sceneKey;
     var scKey = detectSceneKey();
     var sc = RANDOM_SCENES[scKey];
+    var scName = isZh() ? sc.nameZh : sc.nameEn;
     if (manualSceneOverride) {
-      showToast(sc.icon + ' 預覽：' + sc.name + '（按 ▼ 換圖・按 0 恢復自動）', 3000);
+      showToast(L().previewToast(sc.icon, scName), 3000);
     } else {
-      showToast('✨ 已恢復自動情境（目前：' + sc.icon + ' ' + sc.name + '）', 2600);
+      showToast(L().autoToast(sc.icon, scName), 2600);
     }
     loadRandomBackground(scKey, false);
   }
@@ -1205,31 +1751,19 @@
   }
 
   window.onRemoteKey = function(key) {
-    // Hardware media keys work even inside Photo Frame mode without waking the frame
-    if (key === 'MEDIA_TOGGLE') {
-      if (window.TvBridge) TvBridge.mediaPlayPause();
-      return;
-    } else if (key === 'MEDIA_NEXT') {
-      if (window.TvBridge) TvBridge.mediaNext();
-      return;
-    } else if (key === 'MEDIA_PREV') {
-      if (window.TvBridge) TvBridge.mediaPrev();
-      return;
-    }
+    if (key === 'MEDIA_TOGGLE') { if (window.TvBridge) TvBridge.mediaPlayPause(); return; }
+    if (key === 'MEDIA_NEXT') { if (window.TvBridge) TvBridge.mediaNext(); return; }
+    if (key === 'MEDIA_PREV') { if (window.TvBridge) TvBridge.mediaPrev(); return; }
 
-    // Wake from auto power-off black screen
-    if (isSleepMode) {
-      wakeFromSleepMode();
-      return;
-    }
-
-    // Any normal key press exits Photo Frame mode immediately and restores brightness + dock
-    if (isPhotoFrame) {
-      exitPhotoFrame();
-      return;
-    }
+    if (isSleepMode) { wakeFromSleepMode(); return; }
+    if (isPhotoFrame) { exitPhotoFrame(); return; }
     resetIdleTimer();
     resetPowerOffTimer();
+
+    if (cityModalOpen) {
+      handleCityKey(key);
+      return;
+    }
 
     if (settingsOpen) {
       if (key === 'BACK' || key === 'MENU') { closeSettingsModal(); return; }
@@ -1245,7 +1779,9 @@
         adjustSetting(1);
       } else if (key === 'OK') {
         var cur = SETTINGS_SCHEMA[settingsIdx];
-        if (cur.options) {
+        if (cur.isLocation) {
+          openCityModal();
+        } else if (cur.options) {
           adjustSetting(1);
         } else if (cur.action === 'previewFrame') {
           closeSettingsModal();
@@ -1277,23 +1813,13 @@
     }
 
     if (focusZone === 'media' && mediaState.active) {
-      if (key === 'LEFT') {
-        mediaFocusIdx = (mediaFocusIdx - 1 + 4) % 4;
-        updateFocusVisuals();
-      } else if (key === 'RIGHT') {
-        mediaFocusIdx = (mediaFocusIdx + 1) % 4;
-        updateFocusVisuals();
-      } else if (key === 'OK') {
-        triggerMediaBtn(mediaFocusIdx);
-      } else if (key === 'DOWN' || key === 'BACK') {
-        focusZone = 'dock';
-        updateFocusVisuals();
-      } else if (key === 'UP') {
-        showToast('正在更新高雄一週天氣…');
-        fetchWeather(true);
-      } else if (key === 'MENU') {
-        cycleScenePreview();
-      } else if (key === 'NUM0') { setScenePreview(null); }
+      if (key === 'LEFT') { mediaFocusIdx = (mediaFocusIdx - 1 + 4) % 4; updateFocusVisuals(); }
+      else if (key === 'RIGHT') { mediaFocusIdx = (mediaFocusIdx + 1) % 4; updateFocusVisuals(); }
+      else if (key === 'OK') { triggerMediaBtn(mediaFocusIdx); }
+      else if (key === 'DOWN' || key === 'BACK') { focusZone = 'dock'; updateFocusVisuals(); }
+      else if (key === 'UP') { showToast(L().weatherUpdating(getActiveLocation().label)); fetchWeather(true); }
+      else if (key === 'MENU') { cycleScenePreview(); }
+      else if (key === 'NUM0') { setScenePreview(null); }
       else if (key === 'NUM1') { setScenePreview('night'); }
       else if (key === 'NUM2') { setScenePreview('rain'); }
       else if (key === 'NUM3') { setScenePreview('sunrise'); }
@@ -1304,10 +1830,10 @@
 
     if (key === 'LEFT') {
       focusIdx = (focusIdx - 1 + DOCK_ITEMS.length) % DOCK_ITEMS.length;
-      updateDockFocus();
+      updateFocusVisuals();
     } else if (key === 'RIGHT') {
       focusIdx = (focusIdx + 1) % DOCK_ITEMS.length;
-      updateDockFocus();
+      updateFocusVisuals();
     } else if (key === 'OK') {
       DOCK_ITEMS[focusIdx].action();
     } else if (key === 'UP') {
@@ -1315,28 +1841,20 @@
         focusZone = 'media';
         updateFocusVisuals();
       } else {
-        showToast('正在更新高雄一週天氣…');
+        showToast(L().weatherUpdating(getActiveLocation().label));
         fetchWeather(true);
       }
     } else if (key === 'DOWN') {
       loadRandomBackground(detectSceneKey(), true);
     } else if (key === 'MENU') {
       cycleScenePreview();
-    } else if (key === 'NUM0') {
-      setScenePreview(null);
-    } else if (key === 'NUM1') {
-      setScenePreview('night');
-    } else if (key === 'NUM2') {
-      setScenePreview('rain');
-    } else if (key === 'NUM3') {
-      setScenePreview('sunrise');
-    } else if (key === 'NUM4') {
-      setScenePreview('sunset');
-    } else if (key === 'NUM5') {
-      setScenePreview('day');
-    } else if (key === 'NUM9') {
-      enterPhotoFrame();
-    }
+    } else if (key === 'NUM0') { setScenePreview(null); }
+    else if (key === 'NUM1') { setScenePreview('night'); }
+    else if (key === 'NUM2') { setScenePreview('rain'); }
+    else if (key === 'NUM3') { setScenePreview('sunrise'); }
+    else if (key === 'NUM4') { setScenePreview('sunset'); }
+    else if (key === 'NUM5') { setScenePreview('day'); }
+    else if (key === 'NUM9') { enterPhotoFrame(); }
   };
 
   function restartBgTimer() {
@@ -1387,23 +1905,19 @@
   };
 
   loadUserSettings();
+  loadSystemLocation();
   applyFrameDimmerStyle();
-  renderDock();
-  if (window.TvBridge && TvBridge.getAppVersionLine) {
-    document.getElementById('verBar').textContent = TvBridge.getAppVersionLine();
+  if (window.TvBridge && TvBridge.getAppVersionName) {
+    appVersionName = TvBridge.getAppVersionName() || '1.8.0';
   }
+  applyLanguageUI();
   if (window.TvBridge && TvBridge.getNowPlayingJson) {
     window.onMediaState(TvBridge.getNowPlayingJson());
   }
-  updateClock();
-  updateMem();
   startTimers();
   setInterval(function() { fetchWeather(false); }, 30 * 60 * 1000);
 
-  try {
-    var cached = localStorage.getItem(CACHE_KEY);
-    if (cached) renderWeather(JSON.parse(cached));
-  } catch (e) {}
+  loadCachedWeatherForActiveLoc();
   ensureSceneBackground(true);
   fetchWeather(false);
 })();
