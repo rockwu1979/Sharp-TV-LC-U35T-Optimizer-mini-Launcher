@@ -142,9 +142,10 @@ sharp-tv-optimizer/
 │   ├── 01_collect_health_check.ps1        # 唯讀系統健檢
 │   ├── 02_optimize_sharp_tv.ps1           # 自動備份＋系統微調（含 -DisableWifi 有線防呆）
 │   ├── 03_enable_sharp_home.ps1           # 安全合併啟用 Sharp Home 服務與權限
+│   ├── benchmark_ram.ps1                  # 可重複執行冷開機記憶體對照與 Clean RAM 回彈測試腳本
 │   └── 99_restore_sharp_tv.ps1            # 讀回原值備份、移除自己服務並預設解除安裝 Sharp Home
 ├── tests/
-│   ├── run_tests.ps1                      # PowerShell AST、adb_common 單測、Java 單測、安全掃描與 Mock ADB 整合測試
+│   ├── run_tests.ps1                      # PowerShell AST、adb_common 單測、Java 單測、安全掃描與 Mock ADB 整合測試（79 項）
 │   ├── mock_adb.cmd / mock_adb.ps1        # Android 6 行為模擬器（shell 本地 exit=0、__ADB_RC、定位 +/- 語法）
 │   └── java/SharpHomeLogicTest.java       # SharpHomeLogic 與 QrCodeGenerator 純 Java 單元測試（84 項斷言）
 ├── CHANGELOG.md / CHANGELOG.zh-TW.md      # v1.0.0 ～ v1.9.1 雙語完整版本更新細項
@@ -173,7 +174,7 @@ Sharp Home 為了在免 Root 的 Android TV 6.0.1 上實現「實體 Home 鍵瞬
 #### 自行編譯、安裝與自動化測試（免 Android Studio / 免 Gradle）
 只需 **OpenJDK 17** 與 **Android SDK (`platforms/android-34` + `build-tools/34.0.0`)**：
 ```powershell
-# 1. 執行自動化測試套件（無需連接電視即可驗證 AST、adb_common 單測、Java 單測、安全掃描與 Mock ADB 整合測試）
+# 1. 執行自動化測試套件（無需連接電視：79 項 PowerShell/Mock ADB E2E + 84 項 Java = 163 項）
 .\tests\run_tests.ps1
 
 # 2. 編譯、簽名、安裝並以安全合併方式授權所有服務
@@ -184,6 +185,48 @@ Sharp Home 為了在免 Root 的 Android TV 6.0.1 上實現「實體 Home 鍵瞬
 ```
 
 > 完成設定與確認運作正常後，請務必回到電視開發人員選項關閉 **網路偵錯 / USB 偵錯（5555 埠）**。
+
+---
+
+## 實機記憶體基準測試（SHARP LC-U35T，總 RAM `1338 MB`）
+
+以下數據皆直接取自 Sharp `LC-U35T` 實機 `/proc/meminfo`，統一採用與 Sharp Home App 一致的公式：**`可用 RAM = floor((MemFree + Buffers + Cached) / 1024)` MB**。您可在自家電視執行以下腳本重現冷開機對照（會產出可匯入 Google Sheets 的原始 CSV 與 Markdown 中位數摘要）：
+
+```powershell
+.\scripts\benchmark_ram.ps1 -TvIp <電視區網IP>
+```
+
+### 1. 歷史首次系統狀態基準（優化前／Sharp Home 開發前單次快照）
+
+| 紀錄日期（UTC+8） | 當時系統狀態 | 可用 RAM | zRAM Swap 已用 | 說明 |
+| :--- | :--- | :---: | :---: | :--- |
+| **2026-12-27 00:23** | **完全未優化原廠首次健檢**（連開 7 天 11 小時，含 Wi-Fi／舊第三方 App／原廠常駐服務） | **460 MB** | **149 / 283 MB（53%）** | 未做任何優化前的系統原狀，zRAM 壓縮過半 |
+| **2026-12-30 18:29** | **首次深度診斷**（初期優化後、Sharp Home 出現前；連開 3 天 15 小時，Leanback + SmartTube + Spotify 駐留） | **513 MB** | **82 / 283 MB（29%）** | 開始 fine-tune 與自製 Launcher 前的實機基準 |
+
+### 2. 冷開機 3 輪中位數對照（2027-01-02，各組皆已套用 `02_optimize` 優化）
+
+每組皆執行 **3 次完整冷開機**（待 `sys.boot_completed=1`），於開機後 `+1`、`+5`、`+30` 分鐘採樣取中位數（Median）：
+
+| 開機後時間 | 原廠桌面 Stock Leanback<br>（純靜止待機，3 輪） | Sharp Home（音樂關閉）<br>（5 分鐘後每 30 秒換 1080p 相框，3 輪） | Sharp Home（音樂＝SmartTube）<br>（5 分鐘後相框＋背景 SmartTube，3 輪） | 差值<br>（Sharp 靜音 vs 原廠） |
+| :--- | :---: | :---: | :---: | :---: |
+| **`+1 min`**（首頁待機） | **576 MB**（561–593）<br>Swap 2 MB · 262 procs | **590 MB**（578–599）<br>Swap 3 MB · 259 procs | **578 MB**（575–607）<br>Swap 3 MB · 258 procs | **+14 MB** |
+| **`+5 min`**（相框啟動前） | **578 MB**（564–593）<br>Swap 2 MB · 259 procs | **589 MB**（582–589）<br>Swap 3 MB · 256 procs | **575 MB**（573–598）<br>Swap 3 MB · 255 procs | **+11 MB** |
+| **`+30 min`**（穩態） | **606 MB**（549–614）<br>Swap 2 MB · 257 procs | **509 MB**（475–515）<br>Swap 10 MB · 254 procs | **319 MB**（303–405）<br>Swap 47 MB · 257 procs | **-97 MB**（※） |
+
+> ※ **誠實工作負載解讀**：
+> - **純首頁待機（`+1m`、`+5m`）**：Sharp Home 與原廠 Leanback 打平且略優（**+11 ~ +14 MB**，常駐程序略少），同時提供即時 7 天天氣、動態桌布與零廣告推薦列。
+> - **30 分鐘穩態（`+30m`）**：原廠桌面全程完全靜止，而 Sharp Home 在 `+5m` 進入電子相框後**每 30 秒自動抓圖並渲染一張 1080p 新桌布（25 分鐘累計換圖約 50 次）**，WebView 圖片快取自然增長約 ~80 MB（穩態 **509 MB**，Swap 10 MB）；若同時於背景串流 **SmartTube**，SmartTube 會再多占 ~190 MB（降至 **319 MB**，Swap 47 MB）——對比內建原生離線 MP3 引擎（`LocalAudioPlayer`）實測約 **632 MB**，具體呈現離線軟解的記憶體優勢。
+
+### 3. Clean RAM 清理與 `+5 min` 回彈實測
+
+於 Sharp Home 運作滿 30 分鐘後，透過真實遙控器按鍵（`BACK → LEFT → OK`）觸發「清理背景程式」並觀察 5 分鐘後是否回彈：
+
+| 測試模式 | 清理前 (`before_clean`) | 清理後 (`after_clean`) | 清理後 5 分鐘 (`after_5m`) | 5 分鐘淨保留釋放量 |
+| :--- | :---: | :---: | :---: | :---: |
+| **Sharp Home（音樂關閉）** | **509 MB**（254 procs） | **688 MB**（+179 MB，245 procs） | **661 MB**（僅回彈 -27 MB，244 procs） | **+152 MB（保留率 85%）** |
+| **Sharp Home（音樂＝SmartTube）** | **406 MB**（257 procs） | **681 MB**（+275 MB，247 procs） | **573 MB**（-108 MB ※） | **+167 MB（保留率 61%）** |
+
+> ※ 純淨狀態下清理 5 分鐘後仍有 **85%（+152 MB）** 釋放量穩定留存，背景程式並未立刻把記憶體吃回去；SmartTube 組則因剛好第 5 分鐘又觸發電子相框自動重開 SmartTube（`org.smarttube.stable/.PlaybackActivity`），但仍維持 **+167 MB** 淨增。
 
 ---
 

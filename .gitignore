@@ -11,10 +11,11 @@ launcher/*.apk.idsig
 *.keystore
 *.p12
 
-# Local ADB / diagnostic logs / APK backups / TV settings backups
+# Local ADB / diagnostic logs / APK backups / TV settings backups / benchmark runs
 platform-tools/
 health_check_out/
 apk_backup/
+benchmark_results/
 scripts/backup_original_settings.json
 *backup_original_settings*.json
 *.log

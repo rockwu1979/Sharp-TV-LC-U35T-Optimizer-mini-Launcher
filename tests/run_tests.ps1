@@ -139,6 +139,54 @@ Assert-True "build_and_install.ps1 backs up settings BEFORE launching Sharp Home
 $restoreScript = Get-Content (Join-Path $repoRoot "scripts\99_restore_sharp_tv.ps1") -Raw
 Assert-True "99_restore_sharp_tv.ps1 fallback includes screen_off_timeout" ($restoreScript -match 'key\s*=\s*"screen_off_timeout"')
 
+# benchmark_ram.ps1 Pure Helper Unit Tests
+. (Join-Path $repoRoot "scripts\benchmark_ram.ps1") -LoadFunctionsOnly
+
+$sampleMeminfo = @"
+MemTotal:        1375232 kB
+MemFree:          102400 kB
+Buffers:           20480 kB
+Cached:           512000 kB
+SwapCached:            0 kB
+Active:           400000 kB
+SwapTotal:        524288 kB
+SwapFree:         421888 kB
+"@
+$parsedMem = Parse-ProcMeminfoSnapshot -RawMeminfo $sampleMeminfo
+Assert-True "Parse-ProcMeminfoSnapshot computes AvailableMb = floor((MemFree+Buffers+Cached)/1024)" (
+    ($parsedMem.AvailableMb -eq 620) -and ($parsedMem.MemTotalMb -eq 1343) -and ($parsedMem.SwapUsedMb -eq 100)
+)
+$memParseThrew = $false
+try { Parse-ProcMeminfoSnapshot -RawMeminfo "MemTotal: 1000 kB" | Out-Null } catch { $memParseThrew = $true }
+Assert-True "Parse-ProcMeminfoSnapshot rejects incomplete /proc/meminfo" $memParseThrew
+
+Assert-True "Get-NumericMedian odd array (500, 620, 580 -> 580)" ((Get-NumericMedian -Values @(500, 620, 580)) -eq 580)
+Assert-True "Get-NumericMedian even array (500, 540, 600, 620 -> 570)" ((Get-NumericMedian -Values @(500, 540, 600, 620)) -eq 570)
+Assert-True "Get-NumericMedian empty array -> null" ($null -eq (Get-NumericMedian -Values @()))
+
+$mockBenchRecords = @(
+    [PSCustomObject]@{ Group = "stock_leanback"; Stage = "boot_1m"; AvailableMb = 480 },
+    [PSCustomObject]@{ Group = "stock_leanback"; Stage = "boot_1m"; AvailableMb = 500 },
+    [PSCustomObject]@{ Group = "stock_leanback"; Stage = "boot_1m"; AvailableMb = 490 },
+    [PSCustomObject]@{ Group = "sharp_home";     Stage = "boot_1m"; AvailableMb = 620 },
+    [PSCustomObject]@{ Group = "sharp_home";     Stage = "boot_1m"; AvailableMb = 650 },
+    [PSCustomObject]@{ Group = "sharp_home";     Stage = "boot_1m"; AvailableMb = 640 },
+    [PSCustomObject]@{ Group = "clean_ram";      Stage = "before_clean"; AvailableMb = 510 },
+    [PSCustomObject]@{ Group = "clean_ram";      Stage = "after_clean";  AvailableMb = 670 },
+    [PSCustomObject]@{ Group = "clean_ram";      Stage = "after_5m";     AvailableMb = 630 }
+)
+$mockMd = Format-BenchmarkMarkdownSummary -Records $mockBenchRecords -SampleMinutes @(1) -CleanupHoldMinutes 5 -Runs 3
+Assert-True "Format-BenchmarkMarkdownSummary computes stock/sharp medians and +150 MB delta" (
+    ($mockMd -match '\*\*490 MB\*\* \(480-500\)') -and
+    ($mockMd -match '\*\*640 MB\*\* \(620-650\)') -and
+    ($mockMd -match '\*\*\+150 MB\*\*')
+)
+Assert-True "Format-BenchmarkMarkdownSummary computes Clean RAM release (+160), rebound (-40), net (+120)" (
+    ($mockMd -match '\+160 MB') -and
+    ($mockMd -match '-40 MB') -and
+    ($mockMd -match '\*\*\+120 MB\*\*')
+)
+
 # ------------------------------------------------------------------
 # Suite 3: Java Unit Tests (SharpHomeLogicTest)
 # ------------------------------------------------------------------
